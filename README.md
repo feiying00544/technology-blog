@@ -64,6 +64,14 @@ Personal knowledge base covering DevOps, backend development, and system adminis
 |-------|-------------|
 | [Amazon DynamoDB Complete Guide](AWS/dynamodb-guide.md) | Core concepts, capacity modes, TTL, Global Tables (MREC/MRSC), API limits, pricing, and best practices |
 
+## Redis
+
+| Title | Description |
+|-------|-------------|
+| [Redis Data Structures and Internals](Redis/redis-data-structures-and-internals.md) | Underlying encodings (listpack, quicklist, skiplist, intset, hashtable), skiplist internals, and the single/multi-threaded model across Redis 4.0/6.0/8.0 |
+| [Redis Cluster Guide](Redis/redis-cluster-guide.md) | Hash slots, failover election and split-brain, and deploying a cluster on RHEL-family (Rocky/AlmaLinux/RHEL 9+) with Redis 8 |
+| [Redis Cache Problems and Bloom Filter](Redis/redis-cache-problems-and-bloom-filter.md) | Cache penetration/breakdown/avalanche solutions and Bloom filter theory with Redis 8 native BF.* commands |
+
 ## PHP
 
 | Title | Description |
