@@ -58,6 +58,13 @@ Personal knowledge base covering DevOps, backend development, and system adminis
 | [MySQL 8 JSON Usage](MySQL/mysql8-json.md) | JSON data type, partial updates, common JSON functions, and multi-valued indexes |
 | [MySQL Benchmarking with mysqlslap and sysbench](MySQL/mysql-benchmark.md) | Stress-test MySQL with mysqlslap and sysbench, including OLTP test flow and parameters |
 
+## MongoDB
+
+| Title | Description |
+|-------|-------------|
+| [MongoDB Architecture and Deployment](MongoDB/mongodb-architecture-and-deployment.md) | Document model, indexing, replica set election, sharded cluster roles, and deploying MongoDB 8.0 on RHEL-family (Rocky/AlmaLinux/RHEL 9+) |
+| [MongoDB Shell Operations](MongoDB/mongodb-shell-operations.md) | Connect with mongosh, RBAC users and built-in roles, password management, and everyday database/collection commands |
+
 ## AWS
 
 | Title | Description |
