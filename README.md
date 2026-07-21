@@ -42,6 +42,8 @@ Personal knowledge base covering DevOps, backend development, and system adminis
 | Title | Description |
 |-------|-------------|
 | [Golang Complete Tutorial](Golang/golang-complete-tutorial.md) | Comprehensive Go language tutorial for Java developers |
+| [Go Modules and Tooling](Golang/go-modules-and-tooling.md) | Go Modules, go work workspaces, tool installation, and protobuf code generation |
+| [Go Garbage Collector](Golang/go-garbage-collector.md) | How Go's GC works and how to tune it with GOGC and GOMEMLIMIT |
 
 ## Linux
 
