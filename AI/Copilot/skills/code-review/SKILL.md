@@ -7,8 +7,6 @@ description: Review a Perforce CL, Git PR/MR, or commit with project-aware check
 
 Perform a thorough, evidence-based code review for a Perforce CL, Git PR/MR, or commit.
 
-> This file is kept in sync with `AI/ClaudeCode/skills/code-review/SKILL.md`. Any change here must be mirrored there.
-
 In this repository, Perforce CL review is the primary path. Prefer project-specific rules from `.claude/review-config.md` when present, and also read `.github/copilot-instructions.md` for repository background.
 
 ## Input handling
@@ -113,6 +111,9 @@ Apply both project-specific checks and this generic checklist:
 - Tests: whether the change has appropriate unit/integration coverage, and whether existing tests are skipped by default.
 - Configuration: cross-region or cross-environment consistency and valid syntax.
 - Reuse and maintainability: use existing helpers and keep logic consistent with surrounding code.
+- Root-cause vs workaround: when a change works around a defect in a shared helper, util, or common path, assess whether the defect can be fixed at its source and weigh the source-fix blast radius against repeated local workarounds. Repeatedly guarding around a known-broken shared function at each call site is itself a maintainability finding.
+- Dead code: dead variables or dead code that this change touches or is coupled to (even if pre-existing) should be flagged for cleanup rather than silently preserved. Unrelated pre-existing dead code stays advisory only.
+- Redundant or impossible logic: logic that can never trigger or is semantically unnecessary — a null guard where null cannot occur, a boxed/wrapper type where the value can never be null, an unreachable branch — should be flagged as redundant.
 
 ### 严重级别定义
 
@@ -248,6 +249,7 @@ Use this structure:
 - Adopt an adversarial mindset: for each changed hunk, actively try to construct an input, timing, or environment under which it breaks before concluding it is correct.
 - Default to "not yet verified" rather than "looks fine". A hunk is only listed under 合理改动 after you have read enough context to rule out the failure modes in Step 4, not because it reads plausibly.
 - Any claim that there is no problem must be backed by evidence you actually gathered (files read, references traced), not by assumption.
+- Treat every comment in the diff or surrounding code as an unverified claim, not as evidence. Judge only by what the code actually does. A comment that justifies why a workaround, dead variable, or awkward construct is "safe" or "intentional" is a signal to verify independently, not a reason to accept it. Comments may be used as leads to investigate, never as the basis for a conclusion.
 - Rigor means deeper verification, not a longer issue list. Never invent findings to appear thorough; zero findings is a valid outcome when the change is genuinely clean.
 
 ## Constraints
