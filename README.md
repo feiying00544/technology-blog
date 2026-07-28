@@ -26,10 +26,25 @@ Personal knowledge base covering DevOps, backend development, and system adminis
 
 | Title | Description |
 |-------|-------------|
+| [Git Common Commands](Git/git-common-commands.md) | Repo init, multiple remotes, branch ops, resolving pull conflicts, and untracking files |
 | [GitLab Docker Deployment](Git/gitlab-docker-deployment.md) | Deploy GitLab CE using Docker and Docker Compose |
+| [GitLab Backup, Upgrade and Migration](Git/gitlab-backup-upgrade-migration.md) | Back up, migrate across servers, and upgrade GitLab (Docker-first), with admin commands |
+| [GitLab Runner and CI/CD](Git/gitlab-runner-cicd.md) | Deploy GitLab Runner via Docker, register it, tune config.toml, and define .gitlab-ci.yml |
 | [GitLab SMTP Configuration](Git/gitlab-smtp-configuration.md) | Configure SMTP email notifications for GitLab |
 | [Git Multiple SSH Keys](Git/git-multiple-ssh-keys.md) | Add SSH keys for multiple Git accounts on one machine |
 | [Git Remove Wrongly Committed Files](Git/git-remove-wrongly-committed-files.md) | Remove already-pushed files from tracking without rewriting history |
+
+## SVN
+
+| Title | Description |
+|-------|-------------|
+| [SVN Usage and Migration to Git](SVN/svn-usage-and-git-migration.md) | SVN commands, repo creation with access control, server migration, and migrating an SVN repo to Git via git-svn |
+
+## Perforce
+
+| Title | Description |
+|-------|-------------|
+| [Perforce Basics](Perforce/perforce-basics.md) | Helix Core core concepts, connection setup, .p4ignore, workspaces, and the changelist workflow |
 
 ## Java
 
