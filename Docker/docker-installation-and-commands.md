@@ -296,4 +296,91 @@ docker ps --format "table {{.Names}}\t{{.Image}}"
 
 ---
 
+## 迁移 Docker 数据目录到独立数据盘
+
+Docker 默认把镜像、容器可写层、卷等全部数据放在 `/var/lib/docker`，该目录位于系统根分区 `/`。当镜像不断增长时，容易撑爆根分区。将数据目录迁移到独立的大容量数据盘（如 `/data`）既能给根分区腾出空间，也便于后续扩容。
+
+### 先看清 `/var/lib/docker` 各子目录占用
+
+迁移前先用 `du` 摸清空间分布，判断迁移量与风险：
+
+```bash
+du -sh /var/lib/docker/*
+```
+
+各子目录含义与作用：
+
+| 子目录 | 作用 | 说明 |
+|--------|------|------|
+| `overlay2` | overlay2 存储驱动的镜像层 + 容器可写层 | **空间大头**，几乎所有占用都在这里 |
+| `image` | 镜像元数据（层索引、manifest） | 非镜像本体，通常很小 |
+| `volumes` | 命名卷（named volume）数据 | 若业务数据用卷持久化，可能较大 |
+| `containers` | 容器元数据与容器日志 | 日志失控时会膨胀；空目录说明无存活容器 |
+| `buildkit` | BuildKit 构建缓存 | 频繁构建时会增长 |
+| `network` | 网络配置（bridge、自定义网络） | 很小 |
+| `plugins` | Docker 插件 | 很小 |
+| `engine-id` / `runtimes` / `swarm` / `tmp` | 引擎 ID、运行时配置、Swarm 状态、临时目录 | 基本为空 |
+
+> 判断依据：占用集中在 `overlay2` 说明主要是镜像层；`containers` 与 `volumes` 很小则说明没有大容器日志或大数据卷，迁移风险低。
+
+### 方案：修改 `data-root`（推荐）
+
+通过 `daemon.json` 的 `data-root` 字段把 Docker 数据根目录指向数据盘，最干净可控。
+
+```bash
+# 1. 停止 Docker（含 socket，避免被自动拉起）
+systemctl stop docker
+systemctl stop docker.socket
+
+# 2. 确认已完全停止、无残留 dockerd 进程
+systemctl status docker
+ps -ef | grep dockerd
+
+# 3. 在数据盘创建目标目录
+mkdir -p /data/docker
+
+# 4. 完整迁移数据（-a 保留权限/属主/软链接/xattr，关键！）
+rsync -aP /var/lib/docker/ /data/docker/
+```
+
+编辑 `/etc/docker/daemon.json`（不存在则新建），新增 `data-root` 字段：
+
+```json
+{
+  "data-root": "/data/docker"
+}
+```
+
+> 若该文件已有其他配置（如 `registry-mirrors`、`log-opts`），只需新增 `data-root`，不要覆盖已有内容。
+
+```bash
+# 5. 重载配置并启动
+systemctl daemon-reload
+systemctl start docker
+
+# 6. 验证新路径已生效
+docker info | grep "Docker Root Dir"
+# 期望输出： Docker Root Dir: /data/docker
+
+# 7. 验证镜像与容器都在
+docker images
+docker ps -a
+```
+
+确认无误后再处理旧目录（先改名观察一两天，稳妥后再删除）：
+
+```bash
+mv /var/lib/docker /var/lib/docker.old   # 先改名，别急着删
+# 观察服务正常后再执行： rm -rf /var/lib/docker.old
+```
+
+### 关键注意事项
+
+1. **必须先停 Docker 再迁移**：运行中拷贝会导致 overlay2 层不一致、容器损坏。
+2. **必须用 `rsync -a`（或 `cp -a`）**：Docker 目录含大量硬链接、软链接和特殊权限，普通 `cp` / `mv` 会破坏 overlay2 结构，导致镜像失效。
+3. **目标文件系统需支持 overlay2**：ext4、xfs 均可，常规数据盘无需额外处理。
+4. **备用方案**：若有工具硬编码依赖 `/var/lib/docker` 路径，可改用 `bind mount`（在 `/etc/fstab` 加 `/data/docker /var/lib/docker none bind 0 0` 后 `mount -a`）。一般无此需求时优先用 `data-root`，不推荐用软链接绕过。
+
+---
+
 > 知识截止 2026-07-20，安装步骤与包名以 Docker 官方文档为准。
