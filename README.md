@@ -64,7 +64,32 @@ Personal knowledge base covering DevOps, backend development, and system adminis
 
 | Title | Description |
 |-------|-------------|
+| [Linux Command Reference](Linux/linux-command-reference.md) | Everyday commands: users/permissions, files/search, disk/process/port, network, packaging, and cache cleanup |
+| [Shell Scripting and I/O Redirection](Linux/shell-scripting-and-redirection.md) | Bash variables, arrays, loops, conditionals, sed/awk, and standard I/O redirection |
+| [Vim Cheatsheet](Linux/vim-cheatsheet.md) | Cursor movement, editing, search/replace, visual mode, text objects, and config |
+| [Linux Server Security and SSH](Linux/linux-server-security-and-ssh.md) | SSH key-based login, brute-force hardening (disable root, fail2ban), and DDoS defense notes |
+| [Linux Installation and Network Configuration](Linux/linux-install-and-network-config.md) | Partition/swap planning and static IP with nmcli (RHEL family) and netplan (Ubuntu) |
+| [Cross-Platform CLI Notes](Linux/cross-platform-cli-notes.md) | macOS and Windows quick reference: shell profiles, port lookup, and WSL management |
 | [Postfix Mail Server Setup](Linux/postfix-mail-server-setup.md) | Build a Postfix mail system with DNS on CentOS 7 |
+
+## Nginx
+
+| Title | Description |
+|-------|-------------|
+| [Nginx Reverse Proxy and Logging](Nginx/nginx-reverse-proxy-and-logging.md) | Reverse proxy/upstream config, keeping the port on non-80 forwarding, access_log format, and HTTP 499 troubleshooting |
+
+## Kubernetes
+
+| Title | Description |
+|-------|-------------|
+| [kubectl Guide](Kubernetes/kubectl-guide.md) | Install kubectl, manage multiple clusters, and everyday ops: deploy, image update, rollout, Service/Ingress, and ConfigMap |
+
+## Architecture
+
+| Title | Description |
+|-------|-------------|
+| [Distributed and Web Concepts](Architecture/distributed-and-web-concepts.md) | Transaction ACID, distributed CAP/PACELC, Cookie vs Session, and common HTTP 5xx status codes |
+| [Game Sync: Lockstep vs State Sync](Architecture/game-sync-frame-vs-state.md) | Compare lockstep and state-sync multiplayer models across traffic, security, latency, and use cases |
 
 ## MySQL
 
