@@ -51,6 +51,11 @@ Personal knowledge base covering DevOps, backend development, and system adminis
 | Title | Description |
 |-------|-------------|
 | [JDK Multi-Version Switch on Windows](Java/jdk-multi-version-switch.md) | Install and switch between multiple JDK versions using batch scripts |
+| [Java Build Tools and Environment Setup](Java/java-build-tools-and-environment.md) | Linux/macOS JDK environment, Maven installation, and Gradle project build configuration |
+| [JVM Internals and GC Tuning](Java/jvm-internals-and-gc-tuning.md) | JVM memory model, class loading, GC algorithms (G1/ZGC), tuning parameters, NMT, VisualVM diagnostics |
+| [Java Concurrency and Network Programming](Java/java-concurrency-and-network.md) | Synchronized/AQS/ThreadPool, BIO/NIO, TCP/UDP, HTTPS, Netty, HttpClient |
+| [Jetty Deployment and Configuration](Java/jetty-deployment-and-configuration.md) | Jetty 12 architecture, thread model, standalone deployment, multi-instance and TLS setup |
+| [Algorithms and Data Structures](Java/algorithms-and-data-structures.md) | Sorting algorithms, Red-Black/AVL trees, and bit manipulation tricks |
 
 ## Golang
 
@@ -90,6 +95,8 @@ Personal knowledge base covering DevOps, backend development, and system adminis
 |-------|-------------|
 | [Distributed and Web Concepts](Architecture/distributed-and-web-concepts.md) | Transaction ACID, distributed CAP/PACELC, Cookie vs Session, and common HTTP 5xx status codes |
 | [Game Sync: Lockstep vs State Sync](Architecture/game-sync-frame-vs-state.md) | Compare lockstep and state-sync multiplayer models across traffic, security, latency, and use cases |
+| [Service Registry and Coordination](Architecture/service-registry-and-coordination.md) | Nacos (Distro/Raft protocols, installation) and ZooKeeper (ZAB protocol, data model, cluster election) |
+| [Java Frameworks and Middleware](Architecture/java-frameworks-and-middleware.md) | Dubbo RPC, MQ comparison (RabbitMQ/RocketMQ/Kafka), Spring IoC/AOP/transactions, HikariCP |
 
 ## MySQL
 
