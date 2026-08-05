@@ -53,7 +53,7 @@ Personal knowledge base covering DevOps, backend development, and system adminis
 | [JDK Multi-Version Switch on Windows](Java/jdk-multi-version-switch.md) | Install and switch between multiple JDK versions using batch scripts |
 | [Java Build Tools and Environment Setup](Java/java-build-tools-and-environment.md) | Linux/macOS JDK environment, Maven installation, and Gradle project build configuration |
 | [JVM Internals and GC Tuning](Java/jvm-internals-and-gc-tuning.md) | JVM memory model, class loading, GC algorithms (G1/ZGC), tuning parameters, NMT, VisualVM diagnostics |
-| [Java Concurrency and Network Programming](Java/java-concurrency-and-network.md) | Synchronized/AQS/ThreadPool, BIO/NIO, TCP/UDP, HTTPS, Netty, HttpClient |
+| [Java Concurrency and Network Programming](Java/java-concurrency-and-network.md) | Synchronized/AQS/ThreadPool, Virtual Threads (bounded fan-out, ThreadLocal pitfalls, pinning), BIO/NIO, TCP/UDP, HTTPS, Netty, HttpClient |
 | [Jetty Deployment and Configuration](Java/jetty-deployment-and-configuration.md) | Jetty 12 architecture, thread model, standalone deployment, multi-instance and TLS setup |
 | [Algorithms and Data Structures](Java/algorithms-and-data-structures.md) | Sorting algorithms, Red-Black/AVL trees, and bit manipulation tricks |
 
