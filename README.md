@@ -26,7 +26,7 @@ Personal knowledge base covering DevOps, backend development, and system adminis
 
 | Title | Description |
 |-------|-------------|
-| [Git Common Commands](Git/git-common-commands.md) | Repo init, multiple remotes, branch ops, resolving pull conflicts, and untracking files |
+| [Git Common Commands](Git/git-common-commands.md) | Repo init, multiple remotes, branch ops and upstream pitfalls, branch diffing (`..` vs `...`), inspecting history without checkout, trial merges via merge-tree/worktree, and resolving pull conflicts |
 | [GitLab Docker Deployment](Git/gitlab-docker-deployment.md) | Deploy GitLab CE using Docker and Docker Compose |
 | [GitLab Backup, Upgrade and Migration](Git/gitlab-backup-upgrade-migration.md) | Back up, migrate across servers, and upgrade GitLab (Docker-first), with admin commands |
 | [GitLab Runner and CI/CD](Git/gitlab-runner-cicd.md) | Deploy GitLab Runner via Docker, register it, tune config.toml, and define .gitlab-ci.yml |
