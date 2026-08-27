@@ -1,8 +1,10 @@
 # Git Common Commands
 
-Git 常用命令速查：仓库初始化、多 remote 协作、分支管理与上游陷阱、分支差异对比、历史版本检查、合并预演与冲突处理、pull 冲突处理与误提交清理。
+Git 常用命令速查：仓库初始化、日常基础命令、多 remote 协作、分支管理与上游陷阱、分支差异对比、历史版本检查、合并预演与冲突处理、pull 冲突处理与误提交清理。
 
 ---
+
+> 文档分两部分：前四节（仓库初始化、日常命令、多 remote 协作、分支操作）是按类别整理的基础命令，可当速查表单独查阅；从「Comparing Two Branches」开始的章节是具体场景下的进阶工作流，均由上述基础命令组合、叠加高级用法而成。
 
 ## Repository Initialization
 
@@ -41,6 +43,28 @@ git config --global user.email "user@example.com"
 ```
 
 > SSH key 的生成与多账号配置见 [Git Multiple SSH Keys](git-multiple-ssh-keys.md)。
+
+## Everyday Commands
+
+```bash
+git add <path>                   # 添加改动到暂存区
+git commit -m "message"          # 提交
+git log -1                       # 显示最近一条提交
+git log --oneline -5             # 精简显示最近 5 条
+git pull origin main             # 拉取并合并远端
+git clone git@gitlab.example.com:group/project.git
+git clone -b dev git@gitlab.example.com:group/project.git   # 克隆指定分支
+```
+
+删除已被 Git 追踪的目录/文件（同时删除工作区文件）：
+
+```bash
+git rm -r -f .idea
+git commit -m "[Remove][IDE]Drop .idea from tracking"
+git push origin main
+```
+
+> 若只想**停止追踪但保留本地文件**（如误提交本地配置），用 `git rm --cached`，详见 [Git Remove Wrongly Committed Files](git-remove-wrongly-committed-files.md)。
 
 ## Multiple Remotes
 
@@ -81,6 +105,7 @@ git push -u origin --tags
 
 ```bash
 git branch -a                    # 显示所有本地与远程分支
+git branch -vv                   # 查看本地分支及其关联的远程跟踪分支
 git switch -c develop origin/develop   # 基于远程分支创建并切换（Git 2.23+）
 git checkout -b develop origin/develop # 等价旧写法
 git branch -D <branch>           # 强制删除本地分支
@@ -105,7 +130,7 @@ git checkout originA/featureA -- web           # 旧写法
 
 ### 上游关联的隐式陷阱
 
-基于**远程分支**创建本地分支时，Git 会自动把上游（upstream）设成那个远程分支：
+基于**远程分支**创建本地分支时，Git 会自动把上游（upstream）设成那个远程分支——用上文的 `git branch -vv` 即可确认：
 
 ```bash
 git switch -c feature-x origin/develop
@@ -306,28 +331,6 @@ git revert -m 1 <merge-commit>    # 回退 merge 提交，-m 1 表示保留第�
 ```
 
 > `git revert` 对**后续提交又动过同一处**的情况会产生冲突（`modify/delete` 等）。此时更实际的做法是「先正常合并，再用一个独立提交移除不想要的部分」—— 移除动作单独成一个提交，review 和将来复原都更清晰。
-
-## Everyday Commands
-
-```bash
-git add <path>                   # 添加改动到暂存区
-git commit -m "message"          # 提交
-git log -1                       # 显示最近一条提交
-git log --oneline -5             # 精简显示最近 5 条
-git pull origin main             # 拉取并合并远端
-git clone git@gitlab.example.com:group/project.git
-git clone -b dev git@gitlab.example.com:group/project.git   # 克隆指定分支
-```
-
-删除已被 Git 追踪的目录/文件（同时删除工作区文件）：
-
-```bash
-git rm -r -f .idea
-git commit -m "[Remove][IDE]Drop .idea from tracking"
-git push origin main
-```
-
-> 若只想**停止追踪但保留本地文件**（如误提交本地配置），用 `git rm --cached`，详见 [Git Remove Wrongly Committed Files](git-remove-wrongly-committed-files.md)。
 
 ## Resolving `git pull` Conflicts
 
