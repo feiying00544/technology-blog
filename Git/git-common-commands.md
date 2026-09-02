@@ -1,6 +1,6 @@
 # Git Common Commands
 
-Git 常用命令速查：仓库初始化、日常基础命令、多 remote 协作、分支管理与上游陷阱、分支差异对比、历史版本检查、合并预演与冲突处理、pull 冲突处理与误提交清理。
+Git 常用命令速查：仓库初始化、日常基础命令、多 remote 协作、分支管理与上游陷阱、分支差异对比、历史版本检查、合并预演与冲突处理、pull / checkout 冲突处理与误提交清理。
 
 ---
 
@@ -387,6 +387,58 @@ git pull
 ```
 
 > `git reset --hard` 与 `git clean -fd` 会**永久丢弃**未提交内容，执行前务必确认无需保留。
+
+## Resolving `git checkout` / `git switch` Conflicts
+
+本地有未提交修改时切换分支，若目标分支上同一文件与工作区改动区域重叠，Git 会拒绝以避免覆盖：
+
+```text
+error: Your local changes to the following files would be overwritten by checkout:
+    .gitignore
+Please commit your changes or stash them before you switch branches.
+Aborting
+```
+
+与 `git pull` 不同的是，`git checkout` / `git switch` **不做 merge，只做覆盖**——哪怕两侧改的是同一文件里完全不相干的行，也会被直接拦下。三种处理方案与 `pull` 场景一致：
+
+```mermaid
+flowchart TD
+    A[切分支被本地修改拦下] --> B{如何处理本地修改}
+    B -->|想保留并提交| C[git commit 后再切分支]
+    B -->|想暂存不提交| D[git stash → git switch → git stash pop]
+    B -->|放弃本地修改| E[git restore -- file → git switch]
+```
+
+### 方案一：提交后再切换
+
+```bash
+git add .gitignore
+git commit -m "chore: local ignore rules"
+git switch -c feature origin/feature      # 或旧写法 git checkout -b feature origin/feature
+```
+
+### 方案二：暂存（推荐，可保留改动）
+
+`git stash pop` 会用**三方合并**把暂存的改动 replay 到新分支——只要两侧改的不是同一区域，就能自动合并成功，无需手工处理：
+
+```bash
+# 只暂存被拦下的目标文件，减少影响面（-u 一并暂存未跟踪文件）
+git stash push -u -m "wip: local ignore rules" -- .gitignore
+git switch -c feature origin/feature
+git stash pop                             # Auto-merging .gitignore，无冲突则 stash 自动 drop
+```
+
+若 pop 时命中同一区域，会以标准冲突标记落到工作区，此时 stash **不会**自动 drop，解冲突后 `git add` + `git stash drop` 收尾。
+
+### 方案三：放弃本地修改
+
+```bash
+git restore .gitignore          # Git 2.23+：撤销单个文件的未暂存改动
+git checkout -- .gitignore      # 旧写法，等价
+git switch target-branch
+```
+
+> `git checkout -b <new> origin/<remote>` 与 `git switch -c <new> origin/<remote>` 语义相同，都会自动把上游设为该远程分支，注意上文「上游关联的隐式陷阱」中的裸 `git push` 误推风险。
 
 ---
 
