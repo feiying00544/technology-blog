@@ -52,6 +52,11 @@
         <button class="clear-search" id="clear-search" type="button" aria-label="清空搜索" hidden>×</button>
         <kbd aria-hidden="true">/</kbd>
       </div>
+      <div class="active-filters" id="active-filters" role="group" aria-label="已选筛选条件" hidden>
+        <span class="active-filters-label">已选</span>
+        <div class="filter-chips" id="filter-chips"></div>
+        <button class="clear-all-filters" id="clear-all-filters" type="button">清除全部</button>
+      </div>
       <div class="toolbar">
         <div class="type-tabs" id="type-tabs" role="group" aria-label="资源类型"></div>
         <div class="toolbar-actions">
@@ -62,9 +67,9 @@
           </div>
         </div>
       </div>
-      <div class="results-top"><p id="results-summary" role="status" aria-live="polite"></p><button class="reset-filters" id="reset-filters" type="button" hidden>清除筛选</button></div>
+      <div class="results-top"><p id="results-summary" role="status" aria-live="polite"></p></div>
       <section class="results" id="results" aria-label="资源列表" tabindex="-1"></section>
-      <div class="empty-state" id="empty-state" hidden><span aria-hidden="true">⌕</span><h2>没有找到匹配的资源</h2><p>试试其他关键词，或清除当前筛选条件。</p><button id="empty-reset" type="button">清除筛选</button></div>
+      <div class="empty-state" id="empty-state" hidden><span aria-hidden="true">⌕</span><h2>没有找到匹配的资源</h2><p>试试其他关键词，或清除当前筛选条件。</p></div>
     </main>
   </div>
   <dialog class="detail-dialog" id="detail-dialog" aria-labelledby="detail-title">

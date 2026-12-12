@@ -98,6 +98,7 @@
   function navButton(parent, options) {
     const button = node('button', 'nav-item' + (options.active ? ' active' : ''));
     button.type = 'button';
+    button.disabled = Boolean(options.disabled);
     button.dataset.focusKey = options.key;
     button.setAttribute('aria-pressed', String(options.active));
     if (options.dot) {
@@ -116,10 +117,11 @@
       ...(item.params || []).flatMap((x) => [x.name, x.description]),
       ...(item.sources || []).map((x) => x.path), item.variant_label, ...sourceNames(item)].filter(Boolean).join(' ').toLocaleLowerCase();
   }
-  function baseMatch(item) {
+  function matchesFilters(item, omit = '') {
     if (state.favoritesOnly && !favorites.has(item.id)) return false;
-    if (state.category && item.category !== state.category) return false;
-    if (state.platform && !sourceNames(item).includes(state.platform)) return false;
+    if (omit !== 'category' && state.category && item.category !== state.category) return false;
+    if (omit !== 'platform' && state.platform && !sourceNames(item).includes(state.platform)) return false;
+    if (omit !== 'type' && state.type !== 'all' && item.kind !== state.type) return false;
     const terms = state.query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
     const text = searchable(item);
     return terms.every((term) => text.includes(term));
@@ -133,7 +135,7 @@
     }, 0);
   }
   function filtered() {
-    const visible = items.filter((item) => baseMatch(item) && (state.type === 'all' || item.kind === state.type));
+    const visible = items.filter((item) => matchesFilters(item));
     visible.sort((a, b) => {
       if (state.sort === 'default') {
         if (state.query.trim()) {
@@ -156,28 +158,62 @@
       click: () => updateFromNav(() => { state.favoritesOnly = false; state.category = ''; state.platform = ''; })});
     navButton(primary, {key: 'favorite', icon: 'star', label: '我的收藏', count: items.filter((x) => favorites.has(x.id)).length,
       active: state.favoritesOnly, click: () => updateFromNav(() => { state.favoritesOnly = !state.favoritesOnly; })});
+    const categoryPool = items.filter((item) => matchesFilters(item, 'category'));
     for (const name of categories) {
-      const count = items.filter((item) => item.category === name).length;
+      const count = categoryPool.filter((item) => item.category === name).length;
       navButton(category, {key: 'category:' + name, icon: (categoryStyle[name] || [])[0], label: name, count,
-        active: state.category === name, click: () => updateFromNav(() => { state.category = state.category === name ? '' : name; })});
+        active: state.category === name, disabled: count === 0 && state.category !== name,
+        click: () => updateFromNav(() => { state.category = state.category === name ? '' : name; })});
     }
+    const platformPool = items.filter((item) => matchesFilters(item, 'platform'));
     for (const [name, color] of clients) {
-      const count = items.filter((item) => sourceNames(item).includes(name)).length;
-      if (!count) continue;
+      if (!items.some((item) => sourceNames(item).includes(name)) && state.platform !== name) continue;
+      const count = platformPool.filter((item) => sourceNames(item).includes(name)).length;
       navButton(platform, {key: 'platform:' + name, dot: color, label: clientLabel(name), count,
-        active: state.platform === name, click: () => updateFromNav(() => { state.platform = state.platform === name ? '' : name; })});
+        active: state.platform === name, disabled: count === 0 && state.platform !== name,
+        click: () => updateFromNav(() => { state.platform = state.platform === name ? '' : name; })});
     }
   }
   function renderTabs() {
     const container = $('type-tabs'); container.replaceChildren();
-    const pool = items.filter(baseMatch);
+    const pool = items.filter((item) => matchesFilters(item, 'type'));
     for (const [kind, label] of [['all', '全部'], ['skill', 'Skills'], ['tool', 'Tools']]) {
       const button = node('button', 'tab' + (state.type === kind ? ' active' : ''));
       button.type = 'button'; button.dataset.focusKey = 'type:' + kind;
       button.setAttribute('aria-pressed', String(state.type === kind));
-      button.append(node('span', '', label), node('span', 'tab-count', String(kind === 'all' ? pool.length : pool.filter((x) => x.kind === kind).length)));
-      button.addEventListener('click', () => { state.type = kind; render(); });
+      const count = kind === 'all' ? pool.length : pool.filter((x) => x.kind === kind).length;
+      button.disabled = kind !== 'all' && count === 0 && state.type !== kind;
+      button.append(node('span', '', label), node('span', 'tab-count', String(count)));
+      button.addEventListener('click', () => { state.type = kind !== 'all' && state.type === kind ? 'all' : kind; render(); });
       container.append(button);
+    }
+  }
+  function renderFilters() {
+    const chips = $('filter-chips'); chips.replaceChildren();
+    const selected = [];
+    if (state.category) selected.push(['category', state.category]);
+    if (state.platform) selected.push(['platform', clientLabel(state.platform)]);
+    if (state.type !== 'all') selected.push(['type', state.type === 'skill' ? 'Skills' : 'Tools']);
+    if (state.favoritesOnly) selected.push(['favorites', '仅收藏']);
+    if (state.query.trim()) selected.push(['query', state.query.trim()]);
+    $('active-filters').hidden = selected.length === 0;
+    for (const [index, [key, label]] of selected.entries()) {
+      const button = node('button', 'filter-chip');
+      button.type = 'button'; button.dataset.filterKey = key; button.setAttribute('aria-label', `移除筛选：${label}`);
+      button.append(node('span', 'filter-chip-label', label));
+      const close = node('span', 'filter-chip-close', '×'); close.setAttribute('aria-hidden', 'true'); button.append(close);
+      button.addEventListener('click', () => {
+        const neighbor = (selected[index + 1] || selected[index - 1] || [])[0];
+        if (key === 'category') state.category = '';
+        else if (key === 'platform') state.platform = '';
+        else if (key === 'type') state.type = 'all';
+        else if (key === 'favorites') state.favoritesOnly = false;
+        else { state.query = ''; $('search').value = ''; }
+        render();
+        const next = [...$('filter-chips').children].find((chip) => chip.dataset.filterKey === neighbor);
+        (next || $('search')).focus({preventScroll: true});
+      });
+      chips.append(button);
     }
   }
   function toggleFavorite(item) {
@@ -205,7 +241,7 @@
   }
   function render() {
     const active = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.focusKey : null;
-    renderNav(); renderTabs();
+    renderNav(); renderTabs(); renderFilters();
     const visible = filtered(), results = $('results');
     results.replaceChildren(...visible.map(renderCard));
     results.classList.toggle('list', state.view === 'list');
@@ -213,12 +249,12 @@
     $('results-summary').textContent = `找到 ${visible.length} 项资源`;
     $('total-count').textContent = `${items.length} 项`;
     $('clear-search').hidden = !state.query;
-    $('reset-filters').hidden = !visible.length || !(state.category || state.platform || state.favoritesOnly || state.query || state.type !== 'all');
     $('grid-view').setAttribute('aria-pressed', String(state.view === 'grid'));
     $('list-view').setAttribute('aria-pressed', String(state.view === 'list'));
     if (active) {
       const replacement = [...document.querySelectorAll('[data-focus-key]')].find((x) => x.dataset.focusKey === active);
-      if (replacement) replacement.focus({preventScroll: true});
+      if (replacement && !replacement.disabled) replacement.focus({preventScroll: true});
+      else $('search').focus({preventScroll: true});
     }
   }
   function resetFilters() {
@@ -227,12 +263,17 @@
   }
   $('search').addEventListener('input', (event) => { state.query = event.target.value; render(); });
   $('clear-search').addEventListener('click', () => { state.query = ''; $('search').value = ''; render(); $('search').focus(); });
-  $('reset-filters').addEventListener('click', resetFilters);
-  $('empty-reset').addEventListener('click', resetFilters);
+  $('clear-all-filters').addEventListener('click', () => { resetFilters(); $('search').focus(); });
   $('sort').addEventListener('change', (event) => { state.sort = event.target.value; render(); });
   $('grid-view').addEventListener('click', () => { state.view = 'grid'; render(); });
   $('list-view').addEventListener('click', () => { state.view = 'list'; render(); });
+  let sidebarFocusFrame = null;
+  function cancelSidebarFocus() {
+    if (sidebarFocusFrame !== null) window.cancelAnimationFrame(sidebarFocusFrame);
+    sidebarFocusFrame = null;
+  }
   function sidebarOpen(open) {
+    cancelSidebarFocus();
     $('sidebar').classList.toggle('open', open);
     $('sidebar-backdrop').hidden = !open;
     $('filters-open').setAttribute('aria-expanded', String(open));
@@ -242,7 +283,17 @@
     if (open) { $('sidebar').setAttribute('role', 'dialog'); $('sidebar').setAttribute('aria-modal', 'true'); }
     else { $('sidebar').removeAttribute('role'); $('sidebar').removeAttribute('aria-modal'); }
     document.body.classList.toggle('filters-open', open);
-    if (open) $('filters-close').focus(); else $('filters-open').focus();
+    if (open) {
+      window.getComputedStyle($('sidebar')).visibility;
+      $('filters-close').focus({preventScroll: true});
+      sidebarFocusFrame = window.requestAnimationFrame(() => {
+        sidebarFocusFrame = null;
+        if (window.innerWidth <= 900 && $('sidebar').classList.contains('open') &&
+            !$('sidebar').inert && !$('sidebar').contains(document.activeElement)) {
+          $('filters-close').focus({preventScroll: true});
+        }
+      });
+    } else if (window.innerWidth <= 900) $('filters-open').focus({preventScroll: true});
   }
   function updateFromNav(update) {
     update();
@@ -254,9 +305,15 @@
   $('sidebar-backdrop').addEventListener('click', () => sidebarOpen(false));
   window.addEventListener('resize', () => {
     if (window.innerWidth > 900) {
+      const focusOnMobileControl = document.activeElement === $('filters-close') || document.activeElement === $('filters-open');
+      cancelSidebarFocus();
       $('sidebar').classList.remove('open'); $('sidebar-backdrop').hidden = true; $('filters-open').setAttribute('aria-expanded', 'false');
       $('sidebar').inert = false; $('main-content').inert = false; document.querySelector('.skip-link').inert = false;
       $('sidebar').removeAttribute('role'); $('sidebar').removeAttribute('aria-modal'); document.body.classList.remove('filters-open');
+      if (focusOnMobileControl) {
+        const target = $('primary-nav').querySelector('button:not([disabled])') || $('search');
+        target.focus({preventScroll: true});
+      }
     } else if (!$('sidebar').classList.contains('open')) {
       $('sidebar').inert = true;
     }
