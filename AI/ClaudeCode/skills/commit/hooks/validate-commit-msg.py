@@ -35,16 +35,18 @@ def main():
 
     command = data.get("tool_input", {}).get("command", "")
 
-    if "git commit" not in command:
+    commit = re.search(
+        r"(?:^|[;&|])\s*git\s+(?:-C\s+(?:'[^']*'|\"[^\"]*\"|[^\s]+)\s+)*commit(?:\s|$)",
+        command,
+    )
+    if not commit:
         sys.exit(0)
+
+    command = command[commit.start():]
 
     # Prohibit Co-Authored-By
     if "co-authored-by" in command.lower():
         deny("Co-Authored-By lines are prohibited in this project")
-
-    # Only validate commits with -m flag
-    if " -m " not in command and ' -m"' not in command and " -m'" not in command:
-        sys.exit(0)
 
     msg = extract_message(command)
     if not msg:
@@ -68,15 +70,13 @@ def extract_message(command):
     if heredoc_match:
         return heredoc_match.group(1).strip()
 
-    # single quotes: -m 'message'
-    sq_match = re.search(r"-m '([^']+)'", command)
-    if sq_match:
-        return sq_match.group(1)
-
-    # double quotes: -m "message"
-    dq_match = re.search(r'-m "([^"]+)"', command)
-    if dq_match:
-        return dq_match.group(1)
+    # Handle direct -m and --message values without executing shell input.
+    message = re.search(
+        r"(?:^|\s)(?:--message(?:=|\s+)|-m(?:\s+|(?=\S)))(?:'([^']*)'|\"([^\"]*)\"|([^\s;&|]+))",
+        command,
+    )
+    if message:
+        return next((part for part in message.groups() if part is not None), None)
 
     return None
 

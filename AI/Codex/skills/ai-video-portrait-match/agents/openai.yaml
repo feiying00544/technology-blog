@@ -1,0 +1,4 @@
+interface:
+  display_name: "AI 视频 01 · 人像匹配"
+  short_description: "按参考匹配肤色、肤质或发型，保留原有五官、角度和构图"
+  default_prompt: "使用 $ai-video-portrait-match，按指定参考统一侧面人像的肤质和发型，保留原脸型，另存并标明采用版本。"

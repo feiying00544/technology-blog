@@ -1,0 +1,643 @@
+{
+  "skill_manager.py": {
+    "title": "Skill 盘点与链接管理",
+    "category": "工具管理",
+    "summary": "盘点仓库和指定位置的 Skills，检查来源与安装副本，并预演或建立所选 Codex Skill 链接。",
+    "keywords": [
+      "Skill",
+      "盘点",
+      "检查",
+      "链接",
+      "Codex",
+      "Claude Code",
+      "Copilot"
+    ],
+    "usage": [
+      "从仓库根目录运行 inventory 查看仓库来源 Skill、用户级安装位置和传入项目目录中的安装项。",
+      "运行 check 检查 Skill 名称、描述、引用、Python 语法及已知安装副本；默认对 copy_differs 严格报错。",
+      "只有明确声明的项目 skills/<name> 维护源才使用可重复的 --maintenance-source PATH；差异会写入 warnings，工具不会更新文件。",
+      "运行 link --name <skill> 先预演单个 Codex Skill；确认目标目录和冲突后，才考虑加 --apply 建立链接。"
+    ],
+    "examples": [
+      {
+        "label": "预演链接",
+        "text": "python -B AI\\Codex\\tools\\skill_manager.py link --name scoped-commit"
+      },
+      {
+        "label": "只检查指定项目",
+        "text": "$emptyHome = '<empty-home-directory>'\n$project = '<project-root>'\npython -B AI\\Codex\\tools\\skill_manager.py check --home $emptyHome --project $project"
+      },
+      {
+        "label": "声明项目维护源并查看差异警告",
+        "text": "$emptyHome = '<existing-empty-home-directory>'\n$project = '<project-root-containing-skills>'\n$maintenanceSource = Join-Path $project 'skills\\storage-audit-and-archive'\npython -B AI\\Codex\\tools\\skill_manager.py check --home $emptyHome --project $project --maintenance-source $maintenanceSource"
+      }
+    ],
+    "notes": [
+      "inventory/check 默认会枚举当前用户的 Skills 安装位置；使用 --home 指向空目录并显式指定 --project，才可避开默认用户目录扫描。",
+      "隔离示例中的 <empty-home-directory>、<existing-empty-home-directory>、<project-root> 与 <project-root-containing-skills> 均是占位符；空 home 不代表实际用户级安装状态。真实用户级核对应省略 --home，使用默认 home。",
+      "输出包含绝对路径和项目目录名；发布到 HTML 前应转换为仓库相对路径或只展示计数。",
+      "--maintenance-source 仅放宽指定项目普通 skills/<name> 中的 copy_differs，并以 maintenance_source_differs warning 保留 changed_files；默认仍严格。它不豁免用户安装冲突、链接、不可读或非普通路径。",
+      "维护源声明需唯一匹配仓库来源；声明错误或超出显式项目 skills 目录会报错。warnings 本身不改文件，也不保证改动适合保留；检查 changed_files 并另行处理。",
+      "link 默认只预演；--apply 会创建链接，拒绝覆盖同名目标。检查和盘点不判断改动是否获授权。"
+    ],
+    "params": [
+      {
+        "name": "inventory",
+        "description": "只读枚举仓库源 Skills、安装位置及工具路径。"
+      },
+      {
+        "name": "check",
+        "description": "只读检查 frontmatter、仓库内引用、Python 语法及安装副本状态；默认 copy_differs 严格失败。"
+      },
+      {
+        "name": "link",
+        "description": "规划所选仓库 Codex Skill 的链接；默认仅预演。"
+      },
+      {
+        "name": "--home",
+        "description": "inventory/check 的用户 Skills 根目录；link 用于检查旧式 Codex 安装。"
+      },
+      {
+        "name": "--project",
+        "description": "附加项目根目录；可重复指定，扫描其 skills、.agents/skills、.codex/skills、.github/skills、.claude/skills、.copilot/skills。"
+      },
+      {
+        "name": "--maintenance-source",
+        "description": "check 可重复指定；必须是显式 --project 下的普通 skills/<name> 且唯一匹配仓库来源。仅将其 copy_differs 改为 maintenance_source_differs warning，不豁免实际冲突或不可读路径。"
+      },
+      {
+        "name": "--name",
+        "description": "link 必填；所选仓库 Codex Skill 名称，可重复指定。"
+      },
+      {
+        "name": "--dest",
+        "description": "link 目标 Skills 目录；默认是 home 下的 .agents/skills。"
+      },
+      {
+        "name": "--apply",
+        "description": "实际创建预演中可建立的链接；会写入目标目录。"
+      }
+    ],
+    "related": [
+      "workspace_inspector.py",
+      "scoped-commit"
+    ]
+  },
+  "workspace_inspector.py": {
+    "title": "Git 工作区快照检查",
+    "category": "代码与版本",
+    "summary": "记录指定 Git 仓库的提交、索引和工作区快照，并与基线比较路径变化与暂存审查需求。",
+    "keywords": [
+      "Git",
+      "工作区",
+      "快照",
+      "暂存区",
+      "基线",
+      "差异"
+    ],
+    "usage": [
+      "从仓库根目录调用 snapshot，使用 --repo 指定实际 worktree；可用重复的 --path 或 UTF-8 JSON 路径文件限定关注范围。",
+      "将快照 JSON 输出到仓库外的新文件，再用 compare 和 --baseline 比较后续状态。",
+      "阅读 JSON 的 status、unmatched_selections、files 和 staging_review_required；complete 不代表改动已获授权。"
+    ],
+    "examples": [
+      {
+        "label": "记录并比较 AI 目录",
+        "text": "$tool = 'AI\\Codex\\tools\\workspace_inspector.py'\n$repo = '<repo-root>'\n$tag = [guid]::NewGuid().ToString('N')\n$baseline = Join-Path $env:TEMP \"workspace-$tag.json\"\n$report = Join-Path $env:TEMP \"workspace-diff-$tag.json\"\npython -B $tool snapshot --repo $repo --path AI --output $baseline\npython -B $tool compare --repo $repo --path AI --baseline $baseline --output $report"
+      }
+    ],
+    "notes": [
+      "只读读取 Git 对象、索引和工作区文件元数据/摘要，不输出源文件内容；快照一致性标为 best_effort_non_atomic。",
+      "示例中的 <repo-root> 须替换为目标 Git worktree 根目录。",
+      "JSON 包含仓库绝对路径、文件名和暂存路径；报告按敏感元数据处理，优先写到仓库外的未占用路径。",
+      "退出码 0 表示完整，3 表示不完整，1 表示错误；即使 complete，只要 staging_review_required 为 true 仍需人工核对暂存项。"
+    ],
+    "params": [
+      {
+        "name": "snapshot",
+        "description": "记录当前仓库状态，输出 workspace_snapshot JSON。"
+      },
+      {
+        "name": "compare",
+        "description": "将当前状态与 snapshot 生成的基线比较；必须传 --baseline。"
+      },
+      {
+        "name": "--repo",
+        "description": "实际 Git worktree 根目录，必填。"
+      },
+      {
+        "name": "--path",
+        "description": "仓库相对路径选择器，可重复指定；限定关注范围，不改变只读属性。"
+      },
+      {
+        "name": "--paths-file",
+        "description": "UTF-8 JSON 数组文件，提供仓库相对路径选择器。"
+      },
+      {
+        "name": "--baseline",
+        "description": "compare 使用的 snapshot JSON 文件。"
+      },
+      {
+        "name": "--output",
+        "description": "创建新的 UTF-8 JSON 报告；目标须未占用，建议写在仓库外。"
+      }
+    ],
+    "related": [
+      "scoped-commit",
+      "task-handoff",
+      "delivery-verification"
+    ]
+  },
+  "verification_runner.py": {
+    "title": "本地命令验证记录",
+    "category": "运行与验证",
+    "summary": "运行本地检查命令，记录耗时、退出码和状态结果，不保存原始日志。",
+    "keywords": [
+      "验证",
+      "命令",
+      "超时",
+      "JSON",
+      "本地检查"
+    ],
+    "usage": [
+      "指定现存工作目录 --cwd 和实际要运行的命令；命令及参数放在 -- 之后。",
+      "按需提供正数 --timeout、非敏感 --label 和未占用的 --output 报告路径。",
+      "需要记录未执行的检查时用 --skip；该选项不会运行命令。"
+    ],
+    "examples": [
+      {
+        "label": "记录项目测试",
+        "text": "$report = Join-Path $env:TEMP (\"verification-\" + [guid]::NewGuid().ToString('N') + '.json')\npython -B AI\\Codex\\tools\\verification_runner.py --cwd '<project-root>' --timeout 120 --label 'project tests' --output $report -- python -m pytest -q"
+      }
+    ],
+    "notes": [
+      "子命令 stdin、stdout、stderr 均重定向到 DEVNULL；不会保留日志或输出内容。",
+      "示例中的 <project-root> 须替换为该检查命令实际使用的工作目录。",
+      "超时只限制直接进程；其自行启动的子进程可能继续运行。该工具不是命令沙箱。",
+      "JSON 区分 passed、failed、timeout、skipped 与未执行错误；产品验收字段始终是 not_assessed。报告会在执行前以独占新建方式创建。"
+    ],
+    "params": [
+      {
+        "name": "--cwd",
+        "description": "命令工作目录，必填且必须存在。"
+      },
+      {
+        "name": "--timeout",
+        "description": "超时秒数，默认 60；必须是有限正数，超时退出码为 124。"
+      },
+      {
+        "name": "--skip",
+        "description": "只记录 skipped 状态，不执行命令。"
+      },
+      {
+        "name": "--label",
+        "description": "可选的非敏感检查名称；不要填写密钥或私人数据。"
+      },
+      {
+        "name": "--output",
+        "description": "执行前独占创建新的 UTF-8 JSON 报告；若无法创建，则不会运行命令。"
+      },
+      {
+        "name": "--",
+        "description": "分隔 runner 参数与本地命令；后续命令直接执行，不经 shell。"
+      }
+    ],
+    "related": [
+      "delivery-verification",
+      "runtime_manager.py"
+    ]
+  },
+  "visual_compare.py": {
+    "title": "静态图片差异检测",
+    "category": "设计与素材",
+    "summary": "比较两张同尺寸静态图片的像素变化，输出差异指标和可选透明红色差异图。",
+    "keywords": [
+      "图片",
+      "像素差异",
+      "截图",
+      "Pillow",
+      "视觉复核"
+    ],
+    "usage": [
+      "准备两张相同视口、尺寸一致的静态图片，并在运行 Python 的环境中安装 Pillow。",
+      "按需调整每通道阈值和区域瓦片大小；可分别指定差异 PNG 与 JSON 报告的新路径。",
+      "结合原图人工查看差异；像素结果只是检查信号，不代表视觉验收。"
+    ],
+    "examples": [
+      {
+        "label": "比较两张截图",
+        "text": "$tool = 'AI\\Codex\\tools\\visual_compare.py'\n$tag = [guid]::NewGuid().ToString('N')\n$diff = Join-Path $env:TEMP \"visual-diff-$tag.png\"\n$report = Join-Path $env:TEMP \"visual-diff-$tag.json\"\npython -B $tool '<before.png>' '<after.png>' --threshold 12 --tile-size 64 --diff-output $diff --output $report"
+      }
+    ],
+    "notes": [
+      "只接受单帧图片，最多 10,000,000 像素；两图 EXIF 朝向正规化后尺寸必须一致。",
+      "示例中的 <before.png> 与 <after.png> 须替换为两张实际图片路径。",
+      "阈值比较使用 premultiplied RGBA 的逐通道变化，threshold 为 0..255；区域按瓦片聚类，最多列出 100 个区域。",
+      "输出仅包含指标而不保存输入路径；输出文件仅新建、不覆盖。退出码 0 表示无超过阈值的差异，1 表示检测到差异，2 表示错误。"
+    ],
+    "params": [
+      {
+        "name": "before",
+        "description": "基准静态图片路径。"
+      },
+      {
+        "name": "after",
+        "description": "待比较静态图片路径。"
+      },
+      {
+        "name": "--threshold",
+        "description": "逐通道变化阈值，默认 0，范围 0..255；只统计严格大于阈值的变化。"
+      },
+      {
+        "name": "--tile-size",
+        "description": "变化区域的瓦片边长，默认 64，范围 8..1024。"
+      },
+      {
+        "name": "--diff-output",
+        "description": "新建透明红色 PNG 差异遮罩；路径须以 .png 结尾且尚不存在。"
+      },
+      {
+        "name": "--output",
+        "description": "新建 UTF-8 JSON 指标报告；目标路径不得已存在。"
+      }
+    ],
+    "related": [
+      "visual-design-review",
+      "ai-video-storyboard",
+      "ai-video-character-boards",
+      "ai-video-portrait-match"
+    ]
+  },
+  "runtime_manager.py": {
+    "title": "Windows 本地进程管理",
+    "category": "运行与验证",
+    "summary": "检查 Windows 端口和本地服务健康状态，按启动记录安全收尾。",
+    "keywords": [
+      "Windows",
+      "开发服务",
+      "端口",
+      "进程",
+      "本机服务"
+    ],
+    "usage": [
+      "先用 port 检查指定 TCP 端口，再从真实项目工作目录 start 直接指定的可执行程序和参数。",
+      "将控制记录放在仓库外的用户私有位置；启动返回 spawned 不代表服务已就绪。",
+      "用 status 查看直接进程；仅对已确认归属且无副作用的 loopback URL 做 health 检查。仅在用户明确要求或授权时调用 stop。"
+    ],
+    "examples": [
+      {
+        "label": "检查本地端口",
+        "text": "python -B AI\\Codex\\tools\\runtime_manager.py port --port 8765"
+      },
+      {
+        "label": "启动并核验进程状态",
+        "text": "$tool = 'AI\\Codex\\tools\\runtime_manager.py'\n$projectRoot = '<project-root>'\n$record = Join-Path $env:LOCALAPPDATA (\"codex-runtime-\" + [guid]::NewGuid().ToString('N') + '.json')\npython -B $tool start --cwd $projectRoot --port 8765 --record $record -- python -B -m http.server 8765 --bind 127.0.0.1\npython -B $tool status --record $record"
+      }
+    ],
+    "notes": [
+      "仅支持 Windows；可执行程序必须解析到 .exe 或 .com，不经过 shell，子进程标准输入输出被隔离。",
+      "启动示例中的 <project-root> 须替换为实际项目目录。",
+      "端口检查是瞬时观察，不会保留端口，检查后仍有竞争窗口；occupied_or_unavailable 不证明已知监听者。",
+      "health 只向记录端口上的 127.0.0.1 发 GET，不跟随重定向；stop 是强制终止，不等于正常退出。工具不是命令沙箱，子进程可能继承环境。"
+    ],
+    "params": [
+      {
+        "name": "port",
+        "description": "只读检查端口占用与可绑定性，需 --port。"
+      },
+      {
+        "name": "start",
+        "description": "以新控制记录启动显式本地可执行文件；命令和参数放在 -- 后。"
+      },
+      {
+        "name": "status",
+        "description": "读取记录并检查其直接进程；可选 loopback 健康检查。"
+      },
+      {
+        "name": "stop",
+        "description": "按记录强制停止受控进程；需用户明确要求或授权。"
+      },
+      {
+        "name": "--port",
+        "description": "TCP 端口，范围 1..65535；start 可选，port 子命令必填。"
+      },
+      {
+        "name": "--cwd",
+        "description": "start 的现存工作目录，必填。"
+      },
+      {
+        "name": "--record",
+        "description": "start/status/stop 使用的 DPAPI 保护记录路径；start 要求该路径尚不存在。"
+      },
+      {
+        "name": "--health-url",
+        "description": "status 可选参数；必须是该记录端口的 http://127.0.0.1 URL，不得带凭证、查询或片段。"
+      },
+      {
+        "name": "--",
+        "description": "分隔管理器参数和待启动的可执行程序及参数。"
+      }
+    ],
+    "related": [
+      "dev-runtime-manager",
+      "verification_runner.py",
+      "visual_compare.py"
+    ]
+  },
+  "build_catalog.py": {
+    "title": "AI 离线目录生成器",
+    "category": "工具管理",
+    "summary": "从仓库维护的 Skills 与工具说明生成 AI/index.html，并支持只读检查和文件监听。",
+    "keywords": [
+      "AI Toolbox",
+      "离线目录",
+      "HTML",
+      "生成",
+      "监听",
+      "检查"
+    ],
+    "usage": [
+      "在仓库根目录用 Python 标准库运行生成器，默认创建 AI/index.html。",
+      "更新 catalog 或 Skill/Tool 源后重新生成目录；--check 只读检查生成文件是否过期。",
+      "--watch 持续监听源文件变化并重建；需要查看刷新结果时重新加载页面。--open 先生成再交给系统默认浏览器。"
+    ],
+    "examples": [
+      {
+        "label": "生成并检查离线目录",
+        "text": "python -B AI\\tools\\build_catalog.py\npython -B AI\\tools\\build_catalog.py --check"
+      },
+      {
+        "label": "监听并自动刷新",
+        "text": "python -B AI\\tools\\build_catalog.py --watch"
+      },
+      {
+        "label": "生成后打开页面",
+        "text": "python -B AI\\tools\\build_catalog.py --open"
+      }
+    ],
+    "notes": [
+      "生成输出为仓库内 AI/index.html；--check 不写文件，若内容过期会返回非零。",
+      "--watch 会持续运行并刷新生成文件，浏览器页面需重新加载才能看到新内容；--open 仅交给默认浏览器，不构成浏览器验收。",
+      "设计为离线、标准库工具；不会要求安装全局依赖。生成页面不得包含机器私有绝对路径。"
+    ],
+    "params": [
+      {
+        "name": "无参数",
+        "description": "默认生成 AI/index.html。"
+      },
+      {
+        "name": "--check",
+        "description": "只读校验已生成页面是否与 catalog/源文件一致；过期或缺失时返回非零。"
+      },
+      {
+        "name": "--watch",
+        "description": "监听源文件增删改并自动重建 HTML；进程保持运行。"
+      },
+      {
+        "name": "--open",
+        "description": "先生成页面，再交给系统默认浏览器打开；不验证浏览器中的实际呈现。"
+      }
+    ],
+    "related": [
+      "skill_manager.py",
+      "visual_compare.py"
+    ]
+  },
+  "build_storyboard.py": {
+    "title": "分镜提示词校验与导出",
+    "category": "设计与素材",
+    "summary": "从分段 Markdown 校对镜号、时长、素材和尾帧依赖，可核对逐字对白并导出全片提示词。",
+    "keywords": [
+      "小云雀",
+      "分段稿",
+      "成片",
+      "素材节点",
+      "对白",
+      "续拍"
+    ],
+    "usage": [
+      "按照分镜技能的 prompt-cards.md 示例准备分段稿和本地素材。",
+      "默认只读校验。首次导出用 --output 指定分段稿同目录下尚不存在的独立 .md 文件。",
+      "修改分段稿后先检查差异；对摘要有效、来源匹配的导出稿用 --update 刷新，再用 --check 核验。不要手工覆写导出稿。"
+    ],
+    "examples": [
+      {
+        "label": "校验分段稿并比对对白",
+        "text": "python -B AI\\Codex\\skills\\ai-video-storyboard\\scripts\\build_storyboard.py \"分段.md\" --dialogue \"剧本.md\""
+      },
+      {
+        "label": "首次导出全片稿",
+        "text": "python -B AI\\Codex\\skills\\ai-video-storyboard\\scripts\\build_storyboard.py \"分段.md\" --dialogue \"剧本.md\" --output \"全片.md\""
+      },
+      {
+        "label": "安全刷新同源导出稿",
+        "text": "python -B AI\\Codex\\skills\\ai-video-storyboard\\scripts\\build_storyboard.py \"分段.md\" --dialogue \"剧本.md\" --output \"全片.md\" --update"
+      }
+    ],
+    "params": [
+      {
+        "name": "source",
+        "description": "按模板编写的 UTF-8 分段 Markdown 路径。"
+      },
+      {
+        "name": "--dialogue",
+        "description": "用剧本的加粗说话人台词行核对说话顺序和内容。"
+      },
+      {
+        "name": "--output",
+        "description": "指定分段稿同目录下的全片 Markdown 文件；首次生成要求目标未占用。"
+      },
+      {
+        "name": "--check",
+        "description": "只读核对现有全片稿与分段稿是否一致。"
+      },
+      {
+        "name": "--update",
+        "description": "仅刷新摘要有效且来源匹配的同源导出稿；内容完全一致的旧版无摘要稿保持不变，已编辑或不归属的目标会被拒绝。"
+      }
+    ],
+    "notes": [
+      "示例在仓库根目录运行，文档名换成实际路径；--output 必须与分段源同目录。首次导出会新建摘要标记；--check 接受内容完全相同的旧版无摘要导出，--update 对该旧稿保持不变，并拒绝内容变更的无摘要稿、摘要失配、来源不符、符号链接或输入硬链接。摘要用于检测同源与手工改动，不是安全签名。工具只检查链接文件存在性，不检测图片内容或平台挂载。"
+    ],
+    "related": [
+      "ai-video-storyboard"
+    ]
+  },
+  "save_outputs.py": {
+    "title": "素材输出复制校验",
+    "category": "设计与素材",
+    "summary": "将明确指定的生成文件复制到新目标并复核 SHA-256，支持先做无写入预演。",
+    "keywords": [
+      "素材",
+      "输出归档",
+      "复制",
+      "SHA-256",
+      "预演"
+    ],
+    "usage": [
+      "每个 --pair 提供一个现存源文件和一个目标路径；可重复指定多个文件对。",
+      "先加 --dry-run 查看解析后的源和目标；确认目标目录与文件名后再正式复制。",
+      "正式复制会按需创建父目录，复制后对源文件与目标文件做 SHA-256 比较。"
+    ],
+    "examples": [
+      {
+        "label": "预演单个输出复制",
+        "text": "python -B AI\\Codex\\skills\\ai-video-portrait-match\\scripts\\save_outputs.py --dry-run --pair '<source-file>' '<new-destination-file>'"
+      }
+    ],
+    "notes": [
+      "源必须是文件，目标必须不存在；不覆盖已有文件，且同一批目标不可重复。",
+      "示例中的 <source-file> 与 <new-destination-file> 须替换为实际源文件及尚不存在的目标路径。",
+      "复制中途失败可能留下部分新文件；不要直接重试，先检查输出目标。报告会显示解析后的路径和摘要信息。",
+      "此脚本是 ai-video-portrait-match 流程的内部辅助程序，不是通用批量删除或覆盖工具。"
+    ],
+    "params": [
+      {
+        "name": "--pair SOURCE DESTINATION",
+        "description": "必填且可重复；逐对指定源文件和新目标路径。"
+      },
+      {
+        "name": "--dry-run",
+        "description": "只校验参数并报告路径，不创建目录或复制文件。"
+      }
+    ],
+    "related": [
+      "ai-video-portrait-match",
+      "visual_compare.py"
+    ]
+  },
+  "asset_inspector.py": {
+    "title": "资产清点与引用检查",
+    "category": "设计与素材",
+    "summary": "扫描指定素材根目录，记录文件属性与摘要，并检查清单中的缺失引用和重复正式版本。",
+    "keywords": ["素材扫描", "SHA-256", "重复文件", "清单", "引用", "正式版"],
+    "usage": [
+      "指定要扫描的素材根目录；按需提供 JSON 清单，路径相对该根目录。",
+      "需要非 WAV 媒体时长时，仅传入明确可信的绝对 ffprobe 可执行文件路径。",
+      "阅读 JSON 的扫描完整性、清单问题、重复组和未测量项；将报告保存在适当的私密位置。"
+    ],
+    "examples": [
+      {
+        "label": "清点素材并检查清单",
+        "text": "python -B AI\\Codex\\tools\\asset_inspector.py '<asset-root>' --manifest '<manifest.json>' --output '<new-report.json>'"
+      }
+    ],
+    "notes": [
+      "退出码 0 表示扫描完成且无清单问题，1 表示发现清单问题，2 表示输入无效或扫描不完整；内容重复可仅作信息。未提供 --ffprobe 时，非 WAV 时长为 not_measured。",
+      "读取每个识别的媒体文件计算 SHA-256；只扫描明确选定的本地素材根目录。忽略其他扩展并跳过链接/junction；引用检查仅覆盖清单中明确列出的内容。单帧且低于像素限额时测量实际透明度；动画、大图或 Pillow 不可用时标记 not_measured。",
+      "Official 条目必须有非空 asset_id 和 version。ffprobe 仅允许显式可信的绝对可执行文件，并通过 pipe:0、仅启用 pipe 协议及超时运行。工具只读扫描，不判定质量、版权、审批或导入验收；--output 必须是新文件，同时也向 stdout 输出 JSON。报告中的路径可能敏感。",
+      "original 是兼容旧清单的可选布尔值；本工具缺省按 false 处理，但存储审查会把缺失声明视为未知。storage manifest 的 complete:true 仅由 storage_inspector.py 解释，不是本扫描器验证出来的完整性结论。"
+    ],
+    "params": [
+      {"name": "ROOT", "description": "要扫描的素材根目录；清单路径均相对此目录。"},
+      {"name": "--manifest FILE", "description": "可选 JSON 资产清单，用于检查引用和正式版本冲突。"},
+      {"name": "--ffprobe ABSOLUTE_EXE", "description": "可选；仅执行显式提供的可信绝对 ffprobe 程序，用于测量非 WAV 时长。"},
+      {"name": "--output NEW.json", "description": "可选；独占新建 UTF-8 JSON 报告文件。"}
+    ],
+    "related": ["asset-workflow", "storage_inspector.py", "data_diff.py"]
+  },
+  "storage_inspector.py": {
+    "title": "存储范围与归档候选审查",
+    "category": "工具管理",
+    "summary": "按完整 root-relative 清单核对本地文件元数据、版本关系与引用，仅报告人工复核候选和阻断项。",
+    "keywords": ["存储审查", "归档候选", "版本", "显式引用", "SHA-256", "清单完整性"],
+    "usage": [
+      "指定受控素材子目录和 UTF-8 JSON manifest；complete:true 须由维护者确认清单列出根目录内全部普通文件和已知引用。",
+      "可提供只含 root-relative protect/exclude 数组的 UTF-8 policy；只在确有需要时重复指定 --hash-scope REL，默认不读取文件内容计算哈希。",
+      "查看 status、candidate_blockers、manifest_issues、policy_issues、review_candidates 和扫描文件清单；有阻断项时不使用候选结果。",
+      "审批前用相同 ROOT、manifest、policy、hash-scope 和 --verify 重算；之后仍需独立核对引用、保留版本、keeper、恢复流程与精确归档计划。"
+    ],
+    "examples": [
+      {
+        "label": "只读审查已清点的素材子目录",
+        "text": "$root = '<selected-asset-subdirectory>'\n$manifest = '<existing-manifest-outside-root.json>'\n$reports = '<existing-local-report-directory-outside-root>'\n$tag = [guid]::NewGuid().ToString('N')\n$report = Join-Path $reports \"storage-review-$tag.json\"\npython -B AI\\Codex\\tools\\storage_inspector.py $root --manifest $manifest --output $report"
+      }
+    ],
+    "notes": [
+      "退出码 0 表示扫描完整且无清单或 policy 问题，1 表示发现问题，2 表示输入无效或扫描不完整，4 表示 --verify 的核心报告与重算结果不匹配。无 manifest 时可完成元数据扫描，但不会产生候选。",
+      "候选仅用于人工复核：要求 complete:true、显式 superseded 和 original:false、同 asset_id 唯一的不同 version official、无 manifest 入链且不是硬链接。original 未声明只排除该行；冲突、跳过、错误、未列文件或 policy 冲突会全局阻断候选。",
+      "policy 的 protect/exclude 路径会跳过相应路径；任何跳过都会使覆盖不完整并阻断所有候选。哈希范围不得与 policy 重叠。报告只测逻辑大小，不代表实际分配或可回收空间。",
+      "只读取元数据，除显式 --hash-scope 范围外不读取扫描树文件内容；不移动、删除或覆盖。--verify 比较完整报告及文件身份/大小/mtime，但未选 hash-scope 时不证明文件内容未变；也不保证抵御同用户恶意并发替换。它不是密码学签名或移动授权。",
+      "报告含本机路径和元数据；--output 必须新建且位于根目录外，同时也向 stdout 输出 JSON。manifest 与 policy 可在根内并标为 control_file。工具依赖同目录的 asset_inspector.py 解析共享清单。"
+    ],
+    "params": [
+      {"name": "ROOT", "description": "明确选择的本地目录；必须是普通目录而非链接、UNC 或映射网络位置。"},
+      {"name": "--manifest FILE", "description": "共用资产清单；必须使用 root-relative path，并声明 complete:true 才能产生候选。"},
+      {"name": "--policy FILE", "description": "可选 UTF-8 JSON，仅接受 protect 与 exclude 路径数组；路径相对 ROOT。"},
+      {"name": "--hash-scope REL", "description": "可重复；仅对指定 root-relative 子范围读取文件并计算 SHA-256。"},
+      {"name": "--verify REPORT", "description": "可选；与当前重算结果严格比较先前报告核心内容，报告须在 ROOT 外。"},
+      {"name": "--output NEW.json", "description": "可选；ROOT 外独占新建 UTF-8 JSON 报告，同时仍输出到 stdout。"}
+    ],
+    "related": ["storage-audit-and-archive", "asset-workflow", "asset_inspector.py"]
+  },
+  "data_diff.py": {
+    "title": "键控数据差异预览",
+    "category": "运行与验证",
+    "summary": "比较两份 UTF-8 CSV 或 JSON 对象数组，输出不含业务值的行级变化分类与可复核摘要。",
+    "keywords": ["数据对比", "CSV", "JSON", "主键", "差异", "输入摘要"],
+    "usage": [
+      "依次指定现有基线和传入文件，用一个或多个 --key 选择稳定键。",
+      "检查新增、更新、未变、仅原有记录与冲突分类，结合原始数据在本地复核。",
+      "获批写入前可用 --verify 对照先前报告；校验不匹配时停止并重新审阅。"
+    ],
+    "examples": [
+      {
+        "label": "用复合键预览 CSV 差异",
+        "text": "python -B AI\\Codex\\tools\\data_diff.py '<existing.csv>' '<incoming.csv>' --key account_id --key item_id --output '<new-report.json>'"
+      }
+    ],
+    "notes": [
+      "退出码 0 表示无变化，1 表示有新增、更新或仅原有记录，2 表示输入错误，3 表示空键或重复键冲突，4 表示先前报告的格式、顺序、键或输入摘要不匹配。",
+      "报告不含业务值且 action 为 preview_only；--verify 重新计算并严格核对先前报告的版本、输入顺序/格式/摘要、键、状态、摘要计数和行级结论，不会应用数据。该比对不是密码学签名或写入授权。--output 独占新建文件，输出路径仍可能暴露本机信息。"
+    ],
+    "params": [
+      {"name": "EXISTING INCOMING", "description": "依次提供现有与传入的 UTF-8 CSV 或 JSON 对象数组文件。"},
+      {"name": "--key FIELD", "description": "稳定键字段；必填且可重复以组成复合键。"},
+      {"name": "--verify PRIOR_REPORT.json", "description": "可选；校验当前输入格式、顺序、键和内容摘要与此前报告一致。"},
+      {"name": "--output NEW.json", "description": "可选；独占新建 UTF-8 JSON 报告文件。"}
+    ],
+    "related": ["data-change-review", "asset_inspector.py"]
+  },
+  "validate-commit-msg.py": {
+    "title": "Claude Code 提交信息钩子",
+    "category": "代码与版本",
+    "summary": "读取 Claude Code PreToolUse 的 JSON 输入，校验 Bash 中可识别的 Git 提交格式和署名限制。",
+    "keywords": [
+      "Claude Code",
+      "PreToolUse",
+      "hook",
+      "提交信息",
+      "Git"
+    ],
+    "usage": [
+      "仅在 Claude Code 的 PreToolUse/Bash hook 配置中调用；从标准输入读取 JSON，不接受普通命令行参数。",
+      "检查可识别的 git commit 命令：提交标题需符合项目格式，且不得含 Co-Authored-By。",
+      "使用前阅读并确认项目本地 hook 配置；此文件仅是验证辅助脚本，不会自行安装或修改 Git hooks。"
+    ],
+    "examples": [
+      {
+        "label": "模拟合法 hook 输入",
+        "text": "@{tool_input=@{command=\"git commit -m '[Modify][AI]Update tool catalog'\"}} | ConvertTo-Json -Depth 4 | python AI\\ClaudeCode\\skills\\commit\\hooks\\validate-commit-msg.py"
+      }
+    ],
+    "notes": [
+      "只解析输入文本，不执行 git 命令；识别不了提交命令或消息时默认放行，因此不能当作通用提交安全边界。",
+      "拒绝时向 stdout 输出 Claude Code hookSpecificOutput JSON 并以退出码 0 结束；输入格式错误也以 0 退出。",
+      "这是 ClaudeCode commit Skill 的内部 hook 辅助文件，不是供 Copilot/Codex 通用安装的命令行工具。"
+    ],
+    "params": [
+      {
+        "name": "stdin JSON",
+        "description": "读取 tool_input.command 字段；不使用位置参数。"
+      },
+      {
+        "name": "hook output",
+        "description": "拒绝时输出 PreToolUse 的 permissionDecision=deny JSON；允许时无输出。"
+      }
+    ],
+    "related": [
+      "commit",
+      "scoped-commit"
+    ]
+  }
+}

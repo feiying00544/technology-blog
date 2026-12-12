@@ -7,13 +7,13 @@ description: Review a Perforce CL, Git PR/MR, or commit with project-aware check
 
 Perform a thorough, evidence-based code review for a Perforce CL, Git PR/MR, or commit.
 
-In this repository, Perforce CL review is the primary path. Prefer project-specific rules from `.claude/review-config.md` when present, and also read `.github/copilot-instructions.md` for repository background.
+Use the VCS and review platform identified by the user's input and current project evidence. Do not assume that Perforce is the primary path. Read `.claude/review-config.md` and `.github/copilot-instructions.md` when present; otherwise use the generic review checklist and state that project-specific context was unavailable.
 
 ## Input handling
 
 The user's input after `/code-review` is the change identifier:
 
-- Perforce changelist number, such as `720624`
+- Perforce changelist number, such as `<CL>`
 - GitHub/GitLab PR or MR number, URL, `#1234`, `PR-1234`, or `!1234`
 - Git commit hash
 - Multiple identifiers, reviewed one by one
@@ -50,7 +50,7 @@ p4 describe -s <CL> | Out-String
 ```
 
 Record the CL description, author, affected files, action types, and diff hunks.
-Save the full CL description text for Step 4.5 (CL Comment format check).
+Save the full CL description text for Step 4.5 (project-specific CL description check).
 
 ### GitHub or GitLab PR/MR
 
@@ -126,52 +126,39 @@ Apply both project-specific checks and this generic checklist:
 | Minor | 可维护性、可读性、复用问题，或未覆盖的次要边界；不影响功能正确性。 |
 | Nit | 风格或措辞层面的小建议，可选修改。 |
 
-## Step 4.5: CL Comment 规范检查（仅 Perforce CL）
+## Step 4.5: Project-specific CL description check (Perforce only)
 
-此步骤仅对 Perforce CL 生效，Git PR/MR 跳过。检查结果为 **Advisory（建议性）**，不影响"是否可合入"结论。
+Apply this advisory check only when current project documentation defines a CL description format. Do not infer required tracker IDs, branch markers, review URLs, or reviewer names from another project. If no format is documented, report N/A. This check does not affect the merge recommendation.
 
-### 标准格式
+### EA JASS / Swarm format (only when configured)
 
-```
-#类型 >TTM< [功能模块][JASS号] 修改内容描述
-JASS链接
-Review链接
-reviewed by 人名, pit by 人名
-```
+Use this checklist only when the project configuration identifies the EA JASS / Swarm Perforce convention. Otherwise skip it and use the project's documented format, if any.
 
-示例：
-
-```
-#feature >TTM< [NXCommand][FMG-385560] 1.add nxcommand to unequip playStyle from player card 2.add nxcommand to grant/revoke playStyle to/from inventory
-https://jaas.ea.com/browse/FMG-385560
-http://eamc-swarm1.eamobile.ad.ea.com/reviews/746886
-reviewed by linwei, fengls, pit by shu,zhang
+```text
+#type >TTM< [module][FMG-XXXXXX] Change summary
+JASS issue URL
+Swarm review URL
+reviewed by <reviewer>, pit by <reviewer>
 ```
 
-### 检查要素
+| # | Requirement | Check |
+|---|---|---|
+| 1 | Type marker | The first line starts with a project-approved marker such as `#feature`, `#fix`, `#refactor`, or `#config`. |
+| 2 | `>TTM<` marker | Derive the branch from the Perforce path after `//FIFAM/`. If it contains `RL` or `Stage` (case-insensitive), the first line includes `>TTM<`. |
+| 3 | Module | The first line includes a module in brackets. |
+| 4 | JASS issue | The first line includes `[FMG-XXXXXX]`. |
+| 5 | Change summary | The first line describes the change after the issue ID. |
+| 6 | JASS URL | The description includes a JASS URL matching the issue ID. |
+| 7 | Swarm review | The description includes the configured Swarm review URL. |
+| 8 | Reviewers | It includes `reviewed by` and `pit by` with the required reviewer names. |
 
-| # | 要素 | 规则 |
-|---|------|------|
-| 1 | 类型标记 | 首行须以 `#feature`、`#fix`、`#refactor`、`#config` 等类型标记开头 |
-| 2 | >TTM< 标记 | 分支名由 Perforce 路径推导：`//FIFAM/` 之后的第一段即分支名（如 `//FIFAM/R32RL/server/...` → `R32RL`），所有 Perforce 代码遵守此约定。若分支名含 `RL` 或 `Stage`（不区分大小写），则首行须包含 `>TTM<` |
-| 3 | 功能模块 | 首行须包含 `[模块名]`，如 `[NXCommand]`、`[LiveOps]` |
-| 4 | JASS 工单号 | 首行须包含 `[FMG-XXXXXX]` 格式的工单号 |
-| 5 | 修改内容描述 | 首行工单号之后须有实际修改内容的文字说明 |
-| 6 | JASS 链接 | 须包含 `https://jaas.ea.com/browse/FMG-*` 链接，且工单号与首行一致 |
-| 7 | Review 链接 | 须包含 Swarm review URL（`http://eamc-swarm1.eamobile.ad.ea.com/reviews/*`） |
-| 8 | reviewed by / pit by | 须包含 `reviewed by` 和 `pit by` 及具体人名 |
-
-### 判定
-
-- 逐项检查，缺失或不符的要素标记为 ⚠️，符合的标记为 ✅
-- 整体 comment 合规度以"X/8 项通过"汇总
-- **再次强调：此检查结果不纳入"是否可合入"的判断**
+Report the result as advisory; it does not affect the merge recommendation.
 
 ## Step 5: Validate when feasible
 
-- Do NOT run build, compilation, or tests for this review. Rely on static reading and repository context instead.
-- For config-only changes, validate syntax by reading, not by executing build tooling.
-- State in the review confidence section that no build/test was run and note any risk this leaves unverified.
+- Do not run builds, compilation, or tests by default as part of a review. Run them only when the user explicitly requests validation and project rules permit it.
+- For config-only changes, inspect syntax statically unless the user asks for executable validation.
+- State which checks were run or not run, and note material risks left unverified.
 
 ## Step 6: Output report
 
@@ -190,7 +177,7 @@ Each finding must include:
 - 存在任一未解决 Blocker → **不可合入**。
 - 存在未解决 Major（无 Blocker）→ **有条件合入**，需先解决或给出经确认的缓解。
 - 仅有 Minor / Nit 或无 finding → **可合入**。
-- CL Comment 规范检查为 Advisory，不参与此判定。
+- 项目 CL 描述检查为 Advisory，不参与此判定。
 
 Use this structure:
 
@@ -216,20 +203,11 @@ Use this structure:
 - **建议**：...
 - **理由**：...
 
-## 📝 CL Comment 规范检查（Advisory，不影响合入判断）
+## 📝 项目 CL 描述检查（仅适用于有明确规则的 Perforce 项目）
 
-| # | 要素 | 状态 | 说明 |
-|---|------|------|------|
-| 1 | 类型标记 | ✅/⚠️ | ... |
-| 2 | >TTM< | ✅/⚠️/N/A | ... |
-| 3 | 功能模块 | ✅/⚠️ | ... |
-| 4 | JASS 工单号 | ✅/⚠️ | ... |
-| 5 | 修改内容描述 | ✅/⚠️ | ... |
-| 6 | JASS 链接 | ✅/⚠️ | ... |
-| 7 | Review 链接 | ✅/⚠️ | ... |
-| 8 | reviewed by / pit by | ✅/⚠️ | ... |
-
-合规度：X/8 项通过
+- 项目规则来源：<文件路径或未找到>
+- 结果：<符合 / 需跟进 / N/A>
+- 依据：<规则对应的证据；适用 EA JASS / Swarm 时可按 8 项逐项记录>
 
 ## 📋 总评 / 是否可合入
 

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="本地 AI Skills 与工具目录">
+  <title>AI Toolbox · 工具目录</title>
+  <!-- TOOLBOX_STYLE -->
+</head>
+<body>
+  <a class="skip-link" href="#results">跳转到资源列表</a>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="资源导航">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M5 11 16 5l11 6-11 6L5 11Zm0 0v10l11 6 11-6V11M16 17v10"/></svg></span>
+        <span><strong>AI Toolbox</strong><small>WORKSPACE LIBRARY</small></span>
+        <button class="icon-button sidebar-close" id="filters-close" type="button" aria-label="关闭筛选">×</button>
+      </div>
+      <nav class="sidebar-nav" aria-label="资源筛选">
+        <p class="nav-heading">工作台</p>
+        <div id="primary-nav"></div>
+        <p class="nav-heading category-heading">按用途分类</p>
+        <div id="category-nav"></div>
+        <div class="sidebar-divider"></div>
+        <p class="nav-heading">平台筛选</p>
+        <div id="platform-nav"></div>
+      </nav>
+      <div class="sidebar-foot"><span class="foot-icon" aria-hidden="true">◇</span><span>本地资源目录<small>静态生成 · 离线可用</small></span></div>
+    </aside>
+    <button class="sidebar-backdrop" id="sidebar-backdrop" type="button" tabindex="-1" aria-hidden="true" hidden></button>
+    <main class="main" id="main-content">
+      <header class="page-header">
+        <div>
+          <div class="eyebrow">RESOURCE LIBRARY</div>
+          <div class="heading-row"><h1>工具目录</h1><span class="total-count" id="total-count"></span></div>
+          <p class="subtitle">为每一步工作，找到合适的技能与工具。</p>
+        </div>
+        <div class="header-actions">
+          <button class="filter-button" id="filters-open" type="button" aria-controls="sidebar" aria-expanded="false"><span aria-hidden="true">☰</span> 筛选</button>
+          <button class="theme-button" id="theme-toggle" type="button" aria-label="切换深色主题"><span id="theme-symbol" aria-hidden="true">◐</span><span id="theme-label">浅色</span></button>
+        </div>
+        <svg class="header-illustration" viewBox="0 0 200 140" aria-hidden="true">
+          <g class="grid-dots"><circle cx="17" cy="26" r="1"/><circle cx="34" cy="26" r="1"/><circle cx="17" cy="43" r="1"/><circle cx="170" cy="100" r="1"/><circle cx="187" cy="100" r="1"/><circle cx="170" cy="117" r="1"/></g>
+          <g class="toolbox-lines"><path d="m35 59 63-32 64 32-64 34L35 59Zm0 0v35l63 34 64-34V59M98 93v35M61 46l63 34M79 37l63 34"/><path d="M79 35V22l19-10 19 10v13M84 32v-8l14-7 14 7v8M91 89v12l14-7V82M35 75l63 34 64-34"/><path d="m29 101 69 37 70-37"/></g>
+        </svg>
+      </header>
+      <div class="search-wrap">
+        <span class="search-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4 4"/></svg></span>
+        <label class="sr-only" for="search">搜索技能、工具和使用场景</label>
+        <input id="search" type="search" autocomplete="off" placeholder="搜索技能、工具、场景或关键词">
+        <button class="clear-search" id="clear-search" type="button" aria-label="清空搜索" hidden>×</button>
+        <kbd aria-hidden="true">/</kbd>
+      </div>
+      <div class="toolbar">
+        <div class="type-tabs" id="type-tabs" role="group" aria-label="资源类型"></div>
+        <div class="toolbar-actions">
+          <label class="sort-control"><span>排序</span><select id="sort" aria-label="排序方式"><option value="default">默认</option><option value="name">名称</option></select></label>
+          <div class="view-switch" role="group" aria-label="显示方式">
+            <button type="button" id="grid-view" aria-label="网格视图" aria-pressed="true"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="2" width="6" height="6" rx="1"/><rect x="12" y="2" width="6" height="6" rx="1"/><rect x="2" y="12" width="6" height="6" rx="1"/><rect x="12" y="12" width="6" height="6" rx="1"/></svg></button>
+            <button type="button" id="list-view" aria-label="列表视图" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 4h2m3 0h11M2 10h2m3 0h11M2 16h2m3 0h11"/></svg></button>
+          </div>
+        </div>
+      </div>
+      <div class="results-top"><p id="results-summary" role="status" aria-live="polite"></p><button class="reset-filters" id="reset-filters" type="button" hidden>清除筛选</button></div>
+      <section class="results" id="results" aria-label="资源列表" tabindex="-1"></section>
+      <div class="empty-state" id="empty-state" hidden><span aria-hidden="true">⌕</span><h2>没有找到匹配的资源</h2><p>试试其他关键词，或清除当前筛选条件。</p><button id="empty-reset" type="button">清除筛选</button></div>
+    </main>
+  </div>
+  <dialog class="detail-dialog" id="detail-dialog" aria-labelledby="detail-title">
+    <div class="detail-shell">
+      <div class="detail-top"><span>RESOURCE DETAILS</span><button class="icon-button" id="detail-close" type="button" aria-label="关闭详情">×</button></div>
+      <div id="detail-body"></div>
+    </div>
+  </dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <!-- TOOLBOX_DATA -->
+  <!-- TOOLBOX_SCRIPT -->
+</body>
+</html>

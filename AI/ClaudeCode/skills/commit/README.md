@@ -8,7 +8,7 @@
 
 - 自动识别项目 commit 规范（从 CLAUDE.md 读取），无规范时 fallback 到 Conventional Commits
 - 从 diff 推断 Action（Add/Modify/Remove/Fix）和 Module（从变更路径提取）
-- 提交前展示拟 stage 文件列表和 commit message，等待用户确认
+- 提交前展示拟 stage 文件列表、排除项和 commit message，等待用户确认；发现范围外的预先暂存内容时停止并保留原索引
 - 支持过滤条件（如 `/commit only md files`）
 - 禁止 Co-Authored-By trailer
 
@@ -30,7 +30,7 @@ cp SKILL.md .claude/skills/commit/SKILL.md
 
 ### 2. 配置 PreToolUse Hook（可选，推荐）
 
-Hook 会在 `git commit` 执行前校验 message 格式，不符合规范的提交将被拦截。
+Hook 会在它识别的 Bash `git commit` 命令格式下校验内联 message。它不读取 `-F` 文件、编辑器消息或复杂 shell 命令，不能全面拦截所有提交形式；也不检查提交范围、暂存内容或 push。将它视为格式提示，不是完整安全边界。
 
 **2a.** 复制 hook 脚本到项目：
 
@@ -69,12 +69,12 @@ cp hooks/validate-commit-msg.py .claude/hooks/validate-commit-msg.py
 ## 使用
 
 ```
-/commit                          # 提交所有变更
+/commit                          # 检查全部变更，列明范围并等用户确认后提交
 /commit only md files            # 只提交 .md 文件
 /commit only AI/ directory       # 只提交 AI/ 目录下的变更
 ```
 
-Skill 会展示拟提交文件和 message，确认后执行。
+Skill 会展示拟提交文件、排除项和 message；当前会话已明确确认且暂存状态未变时不重复询问。范围或内容变化后需重新确认。它不会自动 push；预先暂存的范围外内容会保留，需先由用户澄清提交范围。
 
 ## 文件说明
 

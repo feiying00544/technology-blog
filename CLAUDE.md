@@ -10,6 +10,7 @@ This is a personal technology blog/knowledge base written entirely in Markdown. 
 
 - Each topic area has its own directory: `AI/`, `Git/`, `Golang/`, `Java/`, `Linux/`, `PHP/`
 - `README.md` is the sole index/table of contents for all documents
+- AI 子目录的 Skill、Tool 与离线目录维护约定见 [AI/AGENTS.md](AI/AGENTS.md)。
 - `uploads/` contains images referenced by blog posts
 
 ## Conventions

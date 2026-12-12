@@ -1,0 +1,4 @@
+interface:
+  display_name: "AI 视频 03 · 分镜与首帧"
+  short_description: "编排连续分镜，制作遮脸首帧，交付分段与全片视频提示词"
+  default_prompt: "使用 $ai-video-storyboard，结合剧本、双板和场景参考规划连续分镜，生成遮脸首帧及两套视频提示词。"

@@ -1,0 +1,4 @@
+interface:
+  display_name: "AI 视频 02 · 人物双板"
+  short_description: "制作面部设定板和无头服装设定板，支持拆分已确认的总览板"
+  default_prompt: "使用 $ai-video-character-boards，用已确认的三张面部特写和全身参考制作面部板与无头服装板。"

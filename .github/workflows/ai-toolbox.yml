@@ -1,0 +1,44 @@
+name: AI Toolbox
+
+on:
+  push:
+    paths:
+      - 'AI/index.html'
+      - 'AI/catalog/**'
+      - 'AI/tools/**'
+      - 'AI/tests/test_build_catalog.py'
+      - 'AI/Codex/skills/**'
+      - 'AI/Codex/tools/**'
+      - 'AI/ClaudeCode/skills/**'
+      - 'AI/ClaudeCode/tools/**'
+      - 'AI/Copilot/skills/**'
+      - 'AI/Copilot/tools/**'
+      - '.github/workflows/ai-toolbox.yml'
+  pull_request:
+    paths:
+      - 'AI/index.html'
+      - 'AI/catalog/**'
+      - 'AI/tools/**'
+      - 'AI/tests/test_build_catalog.py'
+      - 'AI/Codex/skills/**'
+      - 'AI/Codex/tools/**'
+      - 'AI/ClaudeCode/skills/**'
+      - 'AI/ClaudeCode/tools/**'
+      - 'AI/Copilot/skills/**'
+      - 'AI/Copilot/tools/**'
+      - '.github/workflows/ai-toolbox.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check generated catalog
+        run: python3 -B AI/tools/build_catalog.py --check
+      - name: Test catalog builder
+        run: python3 -B -m unittest discover -s AI/tests -p 'test_build_catalog.py' -v
