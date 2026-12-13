@@ -9,7 +9,7 @@
 | Skill | 适用场景 |
 | --- | --- |
 | [project-orchestrator](skills/project-orchestrator/SKILL.md) | 跨项目规划；仅在用户明确授权本轮委派时协调模型与角色。 |
-| [scoped-commit](skills/scoped-commit/SKILL.md) | 用户要求提交时确认路径和内容范围，并保护原有暂存。 |
+| [scoped-commit](skills/scoped-commit/SKILL.md) | 默认排除测试和验收文件。仅在用户明确要求纳入并确认范围后才提交这些文件。若排除项已暂存，保留原暂存并暂停提交。 |
 | [task-handoff](skills/task-handoff/SKILL.md) | 暂停、转交或续做已有任务，先核对当前状态与证据。 |
 | [delivery-verification](skills/delivery-verification/SKILL.md) | 按变更范围选择本地验证，并区分不同验收层级。 |
 | [visual-design-review](skills/visual-design-review/SKILL.md) | 从概念审批到实现复核；像素差异只作检查信号。 |

@@ -1,6 +1,6 @@
 ---
 name: scoped-commit
-description: Review uncommitted changes and prepare a scoped Git commit while preserving existing staged work. Use when the user asks to commit changes.
+description: Prepare a user-confirmed Git commit, excluding test and acceptance files by default and preserving existing staged work. Use when the user asks to commit changes.
 ---
 
 # Scoped Commit
@@ -9,7 +9,9 @@ Prepare a commit that contains only the user-confirmed scope. Never commit an un
 
 ## Establish the scope
 
-- Inspect the current branch, `git status --short`, staged diff, unstaged diff, and untracked files. Read all relevant hunks, including mixed-purpose files. Do not exclude tests by default.
+- Inspect the current branch, `git status --short --untracked-files=all`, staged diff, unstaged diff, and untracked files. Read all relevant hunks, including mixed-purpose files.
+- Exclude test and acceptance files by default. List them with reasons, including tracked and already staged files. Only propose them when the user explicitly requests their inclusion in this commit. The usual scope confirmation still applies before staging or committing. If no candidates remain, report that and stop.
+- Identify test code and fixtures (`tests/`, `__tests__/`, `test_*.py`, `*_test.go`, `*.test.*`, `*.spec.*`), acceptance scripts and checklists (`e2e/`, `acceptance/`, `验收/`), and verification outputs such as reports, logs, and screenshots (`resource/verify/`). Check file purpose and project conventions before excluding a path by name. Flag uncertain files separately and keep them out pending clarification.
 - Preserve pre-existing staged changes. Never reset, unstage, discard, or overwrite them to make a commit fit the proposed scope.
 - If a task-start workspace snapshot exists, locate the helper relative to this skill's physical location and use `workspace_inspector.py compare` with that baseline. Treat its classifications as metadata evidence, then inspect the actual Git diffs. Without a task-start snapshot, do not infer which existing changes belong to this task; ask the user to confirm the exact scope.
 - If a selected file contains partially staged content or changes outside the requested scope, explain that whole-file staging would include them. Stop and ask the user to stage the intended hunks or confirm the full file content.
@@ -17,9 +19,10 @@ Prepare a commit that contains only the user-confirmed scope. Never commit an un
 
 ## After confirmation
 
-- Stage only the confirmed paths. Do not use `git add .` or `git add -A`.
+- Before staging, check the entire index. If it contains excluded or unconfirmed paths or hunks, report them and stop without changing the index.
+- Stage only individually confirmed files using `git --literal-pathspecs add -- <file> ...`. Do not stage directories or use `git add .` or `git add -A`.
 - Re-read the staged names and diff immediately before committing. If paths or content changed since confirmation, stop, present the revised scope, and get confirmation for the change.
-- If the staged index contains unconfirmed paths or hunks, stop without changing the index.
+- If the final staged diff contains excluded or unconfirmed changes, stop without committing or altering the index.
 - Follow the repository's commit-message convention. Do not add co-author trailers unless the user and project rules explicitly require them.
 - Do not push, publish, deploy, or perform another external write unless the user separately requests and confirms that action.
 
