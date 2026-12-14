@@ -17,15 +17,15 @@ The scanner accepts a local `ROOT`, an optional asset manifest using the same ro
 Protect/exclude paths are explicit traversal boundaries. The tool skips their contents and reports them; skipped paths make candidate review incomplete. Every ordinary file in the scanned tree must be listed in the manifest, except a manifest or policy input under `ROOT` is marked as a control file; unlisted files block all candidates. The top-level manifest must declare `"complete": true`; this is the manifest author's completeness assertion, not a scan of implicit references. A manifest uses `assets` entries with `path`, optional `asset_id`, `version`, `status`, `references`, and boolean `original`; official and superseded entries require a non-empty asset ID and version. To be considered as a review candidate, a superseded row must explicitly set `"original": false`. Missing `original` is unknown and blocks that row from candidacy. Recognized statuses are `official`, `superseded`, `original`, `draft`, `pending`, `rejected`, and `archived`; an unknown status blocks its row. Policy paths must be observed in the skipped tree, or `policy_issues` records them as unobserved and blocks candidates.
 
 ```json
-{"complete":true,"assets":[{"path":"assets/character-v2.png","asset_id":"character-face","version":"v2","status":"official","original":false,"references":["references/source.png"]},{"path":"assets/character-v1.png","asset_id":"character-face","version":"v1","status":"superseded","original":false,"references":[]}]}
+{"complete":true,"assets":[{"path":"references/source.png","status":"original","original":true},{"path":"assets/character-v2.png","asset_id":"character-face","version":"v2","status":"official","original":false,"references":["references/source.png"]},{"path":"assets/character-v1.png","asset_id":"character-face","version":"v1","status":"superseded","original":false,"references":[]}]}
 ```
 
 ## Run and interpret
 
-Use exact, user-selected paths and a new report path outside `ROOT`. From the repository root, replace the placeholders:
+Use exact, user-selected paths and a new report path outside `ROOT`. Replace the placeholders. Omit `--policy` when no boundaries were requested. The illustrative policy above describes skipped paths, which would block candidates.
 
 ```powershell
-$tool = 'AI\Codex\tools\storage_inspector.py'
+$tool = '<resolved-absolute-path-to-storage_inspector.py>'
 $root = '<selected-local-root>'
 $manifest = '<manifest.json>'
 $policy = '<review-policy.json>'

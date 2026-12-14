@@ -1,6 +1,6 @@
 ---
 name: data-change-review
-description: Review keyed changes between existing and incoming CSV or JSON data before an approved update; use for change evidence and application checks, not automatic imports.
+description: Compare existing and incoming UTF-8 CSV or JSON records by stable keys, review conflicts and verify an approved diff before application. The comparison is read-only.
 ---
 
 # Data Change Review
@@ -12,16 +12,17 @@ Use this skill when a user needs to compare an existing dataset with an incoming
 - Confirm which file is the existing baseline, which is incoming, and which system or owner defines the authoritative source. Do not infer authority from filenames or modification times.
 - Use only the explicitly selected UTF-8 CSV or JSON object-array inputs. Confirm their field names and choose one or more stable key fields; stop if the requested keys are missing, ambiguous, or not unique.
 - Keep zero, empty text, `null`, and `false` distinct. Do not normalize them into one value or treat a missing field as an approval to clear it.
+- CSV fields are strings. JSON values retain their types. Check key types on both sides before interpreting unexpected additions or existing-only rows, especially numeric IDs and leading zeros.
 - Keep source files and reports local. The report contains input formats and SHA-256 fingerprints, selected key names, category counts, row numbers, and changed field names; it does not include input paths or business values. Treat fingerprints, field names, and output location as potentially sensitive.
 
 ## Produce and review a diff
 
-Resolve `AI/Codex/tools/data_diff.py` from this repository, using the physical path of this Skill as the anchor rather than the current working directory. If the helper is missing or its interface differs from this guidance, stop and inspect its current help/source before proceeding.
+Resolve `../../tools/data_diff.py` from the physical directory containing this Skill after following links. Inspect its help if the interface differs. If missing, identify the missing comparison or verification evidence.
 
-From the repository root, replace the placeholders with the exact approved local input paths and choose a new report path:
+Replace the placeholders with the resolved helper and selected local input paths. Choose a new report path.
 
 ```powershell
-$tool = 'AI\Codex\tools\data_diff.py'
+$tool = '<resolved-absolute-path-to-data_diff.py>'
 $existing = '<existing.csv-or.json>'
 $incoming = '<incoming.csv-or.json>'
 $report = Join-Path $env:TEMP ("data-diff-" + [guid]::NewGuid().ToString('N') + '.json')
@@ -32,12 +33,12 @@ Use the actual stable key fields instead of the example names. `--key` may be re
 
 Review the tool's summary by category: added, updated, unchanged, and existing-only. Updated rows include changed field names; all categories use row numbers rather than record values. Treat empty or duplicate key conflicts as unresolved; do not omit conflicting rows to make a report pass. Existing-only rows remain in the baseline and are not deletion candidates. Check reported row and field references against the approved source records without copying business values into chat or logs.
 
-Exit codes distinguish no change (`0`), detected changes (`1`), invalid input (`2`), empty or duplicate key conflicts (`3`), and a prior-report verification mismatch (`4`). Verification recomputes and strictly compares the report version, type, status, ordered keys, input formats and SHA-256 fingerprints, category counts, row details, conflicts, and preview-only action. It ignores only verification metadata. A truncated or altered core report fails verification, including changes such as `0` to `false`. This comparison is not a cryptographic signature or authorization to apply changes. Preserve the approved report and treat its metadata as sensitive. A nonzero code is evidence to interpret, not permission to continue; stop on invalid input, conflicts, or verification mismatch.
+Read stdout JSON alongside the exit code. `0` means unchanged and `1` means changed. Stop writes on invalid input (`2`), key conflicts (`3`) or a stale report (`4`). A comparison-only request ends with the findings.
 
 ## Approval, application, and acceptance
 
 - Before any write, present the exact existing and incoming sources, selected key fields, change-category counts, conflicts, and report summary. Obtain approval for this specific change set and the intended target.
-- After approval and immediately before applying, rerun the same comparison with `--verify <prior-report.json>` and the same input paths and key fields. This confirms the report's core comparison result still matches the selected inputs and keys; it is not a cryptographic signature and does not authorize the application. If verification fails or either input changed, stop and prepare a new review for approval.
+- After approval, immediately before applying, rerun the same inputs and ordered keys with `--verify <prior-report.json>` in place of `--output`. Require `verification: matched` and a conflict-free result. A matched changed report still exits `1`. Verification compares input fingerprints, keys and typed core report fields. It cannot detect a live target changing since export. Recheck the target baseline through its supported read path. If either input or the target drifted, stop and renew the review and approval.
 - This tool only previews differences. It must never be described or used as an import, database update, or authorization to write. Apply changes only through the target application's documented write path after explicit approval; if that path or rollback procedure is unknown, stop.
 - After an approved application, verify the affected records and counts through the owning system's supported read path. Preserve the pre-change source/report and the system's recovery evidence. If results differ from the approved summary, stop further changes and follow the owner's documented restore procedure; do not invent a reverse update.
 - Report the comparison result, application status, verification evidence, and any unknowns separately. A successful diff or local check does not prove database, service, or release acceptance.

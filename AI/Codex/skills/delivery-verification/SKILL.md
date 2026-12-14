@@ -9,7 +9,8 @@ Choose checks that establish the requested outcome. Do not expand a focused chan
 
 ## Verify the changed scope
 
-- Read the project rules and identify the changed files, relevant commands, and affected behavior. When the user asks for verification, run the project's relevant default checks unless rules, availability, or risk prevent it; do not add new tests by default or run unrelated suites.
+- Match the requested claim to the changed files, affected behavior and project-required checks. For documentation or instructions, check links, references, examples and generated outputs as applicable. For a bug, use a reproducible case and follow project regression-test requirements. Avoid unrelated suites.
+- Reuse passing evidence when the relevant inputs, environment and target are unchanged. Check that a build or preview actually contains the change. After a failure, inspect the cause before retrying. Label a failure pre-existing only when a baseline or independent evidence supports that attribution.
 - Distinguish source review, static checks, tests, build or compile, local preview, platform tooling, device testing, and production or release acceptance. Report each layer separately; evidence from one layer does not prove a later layer.
 - Use the project's existing commands where possible. Report exact commands, exit status, material output, and any checks that were skipped, blocked, or unavailable. Do not describe skipped checks as passing.
 - Do not run a publish, upload, deployment, destructive data operation, or other external write as a verification step without explicit authorization for that exact action.
@@ -20,4 +21,4 @@ When useful for a local check, resolve this `SKILL.md` to its physical file path
 
 The runner accepts `--cwd DIR`, optional `--timeout SECONDS`, `--label NAME`, `--output FILE`, and `--skip`, followed by `-- PROGRAM ARG...`. Use `--output` for a new UTF-8 JSON metadata report outside the repository when a durable receipt is useful; it refuses to overwrite an existing file. Do not redirect output to JSON with PowerShell `>`.
 
-The runner discards the command's stdout and stderr and records status metadata only; it does not retain raw logs or prove product acceptance. It starts the supplied program without a shell, but the command itself may have side effects. A timeout applies only to the direct process and does not guarantee that child processes have stopped. Never use the runner to bypass authorization or project-specific safeguards.
+Use the project command directly when diagnostics or structured output matter. The runner discards stdout and stderr, maps nonzero command exits to `failed` even for tools with meaningful difference codes, and distinguishes `skipped`, `not_executed` and `timeout`. Check the JSON status, child exit code and any `report_write_failed` flag separately. A failed receipt write can follow a completed command. Verify effects before retrying. The runner starts the program without a shell and timeouts cover only the direct process.

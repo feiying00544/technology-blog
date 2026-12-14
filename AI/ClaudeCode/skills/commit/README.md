@@ -6,7 +6,8 @@
 
 ## 功能
 
-- 自动识别项目 commit 规范（从 CLAUDE.md 读取），无规范时 fallback 到 Conventional Commits
+- 读取 CLAUDE.md 及其显式导入的项目规则，无规范时使用 Conventional Commits
+- 只请求拟稿时不暂存。分开检查已暂存、未暂存和未跟踪文件，首次提交也可使用。提交后核对实际提交和剩余改动。
 - 从 diff 推断 Action（Add/Modify/Remove/Fix）和 Module（从变更路径提取）
 - 提交前展示拟 stage 文件列表、排除项和 commit message，等待用户确认；发现范围外的预先暂存内容时停止并保留原索引
 - 支持过滤条件（如 `/commit only md files`）
@@ -64,7 +65,7 @@ cp hooks/validate-commit-msg.py .claude/hooks/validate-commit-msg.py
 ### 3. 前置依赖
 
 - Python 3（用于 hook 脚本的 JSON 解析）
-- 项目 CLAUDE.md 中包含 commit 规范段落（标题含 "Git Commit" 或 "Commit"）
+- 项目有自定义提交规范时，在 CLAUDE.md 或其导入的规则中说明。
 
 ## 使用
 

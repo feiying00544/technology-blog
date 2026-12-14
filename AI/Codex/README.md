@@ -8,11 +8,11 @@
 
 | Skill | 适用场景 |
 | --- | --- |
-| [project-orchestrator](skills/project-orchestrator/SKILL.md) | 跨项目规划；仅在用户明确授权本轮委派时协调模型与角色。 |
+| [project-orchestrator](skills/project-orchestrator/SKILL.md) | 跨项目规划和规则核对。主代理可独立处理允许的工作，只有用户明确授权本轮委派时才协调子代理。 |
 | [scoped-commit](skills/scoped-commit/SKILL.md) | 默认排除测试和验收文件。仅在用户明确要求纳入并确认范围后才提交这些文件。若排除项已暂存，保留原暂存并暂停提交。 |
 | [task-handoff](skills/task-handoff/SKILL.md) | 暂停、转交或续做已有任务，先核对当前状态与证据。 |
 | [delivery-verification](skills/delivery-verification/SKILL.md) | 按变更范围选择本地验证，并区分不同验收层级。 |
-| [visual-design-review](skills/visual-design-review/SKILL.md) | 从概念审批到实现复核；像素差异只作检查信号。 |
+| [visual-design-review](skills/visual-design-review/SKILL.md) | 支持只读评审、实施前概念审批和实现复核。像素差异只作检查信号。 |
 | [dev-runtime-manager](skills/dev-runtime-manager/SKILL.md) | 经授权启动或收尾本地开发进程，按记录核验归属。 |
 | [ai-video-portrait-match](skills/ai-video-portrait-match/SKILL.md) | AI 视频 01 · 匹配人像肤发，交接选用版本。 |
 | [ai-video-character-boards](skills/ai-video-character-boards/SKILL.md) | AI 视频 02 · 制作面部板和无头服装板，支持总览板与局部修订。 |
@@ -20,6 +20,16 @@
 | [asset-workflow](skills/asset-workflow/SKILL.md) | 跟踪素材来源、修订版本、显式引用、交付验收，并把候选交给单独的归档审查。 |
 | [storage-audit-and-archive](skills/storage-audit-and-archive/SKILL.md) | 按明确范围和完整清单审查存储与归档候选；报告不执行移动或删除。 |
 | [data-change-review](skills/data-change-review/SKILL.md) | 复核键控 CSV/JSON 差异；应用前重新绑定审批报告，不自动导入。 |
+
+## 跨项目使用
+
+先确认目标项目根目录、当前改动和目标路径适用的规则。盘点时区分维护源、安装链接、独立实现和历史输出。读取其他项目的规则供比较时，不把它的分工或构建要求套到当前仓库。某个项目有强制角色或独立审批时，只暂停缺少条件的操作。
+
+主代理保留当前模型并负责方案与最终验收。配置文件中的默认模型、当前会话和可选子代理列表分别核对。获准委派时，先检查宿主允许的模型、推理强度和上下文模式。需要指定型号时核对完整标识，遵守项目限定的回退范围。没有强制指定时可沿用主代理设置。不要将一次盘点的型号清单或过期例外写成全局默认。
+
+独立上下文的任务说明应包含分工、请求的模型和推理强度、适用规则及已完成的前置检查。子代理可继续派发的型号列表可能与上层不同。核对本次派发时，查看发起方的请求参数和宿主返回结果。若宿主明确拒绝或实际返回的分配不符，先解决差异再执行受限动作。
+
+从用户级链接调用 Skill 时，先解析 `SKILL.md` 的物理位置来查找工具。下文使用仓库相对路径的命令从本仓库根目录运行，在其他项目中改用已解析的绝对路径。生成报告时优先遵守目标项目的证据目录和隐私要求。
 
 ## AI 视频制作
 
@@ -43,7 +53,7 @@ python -B AI/Codex/skills/ai-video-storyboard/scripts/build_storyboard.py "分�
 
 `asset-workflow` 先核验来源、正式版本和清单中的显式引用；`asset_inspector.py` 会读取所选根目录中的受支持媒体来计算 SHA-256，再检查媒体元数据、清单路径与引用。如需 `--ffprobe`，只传入 ROOT 外可信绝对本机程序（Windows 下为直接运行的 `.exe` 或 `.com`）。之后可用 `storage-audit-and-archive` 和 `storage_inspector.py` 对同一素材子目录及清单做独立只读审查；后者默认只读元数据，只在显式 `--hash-scope` 时读对应内容。两个扫描都不授权导入、移动、覆盖或删除。
 
-以下是跨项目合成清单。把 `ROOT` 设置为只包含这组已清点文件的素材子目录；`complete: true` 表示人工确认每个普通文件都列在清单中且已记录已知引用，并不代表工具能发现文件内部的隐式引用。正式版本与旧版共用 `asset_id`，且只有旧版明确 `status: "superseded"`、`original: false` 时才可能列为人工复核候选。样例中只有 `revisions/portrait-v1.png` 符合基础版本条件；实际运行还须检查完整报告里的引用、冲突、硬链接和全局阻断项。
+[素材清点指引](skills/asset-workflow/references/inventory.md)提供独立检查步骤。以下是跨项目合成清单。把 `ROOT` 设置为只包含这组已清点文件的素材子目录；`complete: true` 表示人工确认每个普通文件都列在清单中且已记录已知引用，并不代表工具能发现文件内部的隐式引用。正式版本与旧版共用 `asset_id`，且只有旧版明确 `status: "superseded"`、`original: false` 时才可能列为人工复核候选。样例中只有 `revisions/portrait-v1.png` 符合基础版本条件；实际运行还须检查完整报告里的引用、冲突、硬链接和全局阻断项。
 
 ```json
 {
@@ -106,6 +116,8 @@ python -B $tool $existing $incoming --key record_id --key item_id --verify $repo
 
 使用稳定且唯一的单列或复合键；空键、重复键及审批报告校验不符时停止。报告包含输入格式与 SHA-256、键名、类别统计、行号和变化字段名，不含输入路径或业务值；这些摘要信息仍按敏感信息处理，不把业务值复制到聊天。`--verify` 重算并严格比较报告版本、类型、状态、键字段顺序、输入格式与指纹、统计、行明细、冲突和只读动作字段；截断或更改核心报告（包括把 `0` 改成 `false`）会校验失败。它不是密码学签名，也不授权应用。差异审批确认精确来源、键字段和类别统计后，才可通过目标系统已有的写入流程应用；重新验证不替代应用授权，工具本身没有导入能力。完成后用目标系统的受支持读取流程核对记录数与受影响记录，并按原系统文档执行恢复。
 
+CSV 字段为字符串，JSON 保留原类型。核对键的类型与前导零。`--verify` 输出 `verification: matched` 且 `status: changed` 时，退出码仍为 `1`。这表示报告匹配且存在差异。写入前还需检查实际目标是否已偏离导出时的基线。
+
 ## Windows 管理
 
 从本仓库根目录运行 Python CLI：
@@ -117,7 +129,7 @@ python AI\Codex\tools\skill_manager.py check --project "<project-root-one>" --pr
 python AI\Codex\tools\skill_manager.py link --name scoped-commit
 ```
 
-视觉比较工具使用 Pillow，并为输出指定未占用的新路径：
+视觉比较工具使用 Pillow，接受方向校正后尺寸相同、每张不超过 10,000,000 像素的单帧图片。超大设定板可检查已有的原生图格，结论只覆盖实际比较区域。为输出指定未占用的新路径。
 
 ```powershell
 $tool = 'AI\Codex\tools\visual_compare.py'

@@ -19,13 +19,17 @@ Help the user reach the stated storage or recovery goal. First establish whether
 
 - For a local directory inventory or manifest review, read [read-only storage review](references/storage-review.md). Its `storage_inspector.py` workflow never moves or deletes files.
 - For a current-session archive review, selected-thread replay, or new session-linked archive, read [session-linked archive review](references/session-archive.md). A session locator is context, not a CLI argument or authorization.
-- The Python inspector is a repository-local, read-only tool and does not require or invoke the Go package. For an explicitly selected legacy Go archive adapter on Windows, regardless of the project's language, read [Go tool compatibility](references/go-tool-compatibility.md) before resolving the same-named user installation or inspecting archive capabilities.
+- Identify the loaded Skill by its physical path. The shared Python inspector is read-only. A same-named project source or installed Go runtime can have a different interface. Do not synchronize them by name. For a selected legacy Go adapter on Windows, read [Go tool compatibility](references/go-tool-compatibility.md) before using its package, regardless of the target project's language.
 - For provenance, official versions, source references, or batch material approval, use `asset-workflow` when available. Archive classification still needs its own keeper, usage, and recovery evidence.
 
 ## Review before action
 
 Prepare an exact, per-file proposal with source and destination mapping, measurement type, evidence, reason, keeper, recovery or regeneration procedure, and separate counts for payload versus control records. Keep retained, protected, historical replay, rebuildable output, acceptance evidence, and unknown items distinct.
 
-Only use an existing archive tool after current capabilities confirm the selected operation and format. Before an archive-mode import, present and obtain approval for the exact candidate list, payload roots, control-state root, and planned control-record writes. After import, reconcile and inspect the normalized manifest, then dry-run. Review the resulting plan and obtain authorization for its exact valid digest before execute, resume, or restore; a candidate-list approval alone does not approve a plan. After interruption, reconcile the original batch and verify what moved; do not add newly found files to its manifest. A supplement needs its own reviewed batch. Restore requires its own supported plan and digest approval.
+For an audit or replay, finish with the findings. For movement, verify that current capabilities support the operation and format. Before archive-mode import obtain approval covering the exact list, mappings, payload roots, control-state root and control-record writes. Reconcile and inspect the normalized manifest, then dry-run. Require approval for the exact valid plan digest before execution, resume or restore. A new digest needs new approval. Keep supplements in separate batches.
+
+## Check completion
+
+Reconcile the original manifest, receipt and both endpoints, including after a zero exit. Count verified arrivals, remaining sources, copies present at both ends, missing items, mismatches and unreadable items separately. Check path, size and hash before declaring an arrival. Report partial or conflicting results explicitly. After interruption preserve the original records, diagnose any incomplete progress and recheck the plan before retrying. Never add new files to a partially completed batch.
 
 Keep an existing same-named runtime package intact; do not use an older package to overwrite the global entry.

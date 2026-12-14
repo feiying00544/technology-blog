@@ -1,6 +1,6 @@
 ---
 name: dev-runtime-manager
-description: Inspect local port occupancy and manage a development process started through the Windows runtime broker. Use when a user requests a local preview or development server lifecycle action.
+description: Check a Windows TCP port or start, inspect and stop a local development server through its Windows broker record. Use for process management, not browser-only preview checks.
 ---
 
 # Development Runtime Manager
@@ -15,18 +15,17 @@ The runtime record is a sensitive control capability sealed with Windows DPAPI. 
 
 ## Inspect, start, check, and stop
 
-- Inspect the requested port with `port --port PORT` before starting. Occupancy only says that a listener exists; it does not establish that the listener belongs to this task. Never terminate a process by port or PID.
-- Start only the explicit program and arguments the user requested, from the project's actual working directory, using a new private `--record` path. The program is launched directly, without an implicit shell.
-- Treat a successful start as `spawned`, not proof that the service is ready. Use `status --record FILE` to check the recorded direct process. When useful, add `--health-url` only for a loopback URL on the port confirmed for that record, and only when its GET request is known to have no side effects. Report process status separately from the health result. Do not allow proxy settings to redirect the health request.
+- An inspection request ends with the findings. Before an authorized start, check `port --port PORT`. Only `available` allows a start attempt. `occupied_or_unavailable` can mean a failed bind without a known listener. A free port can be taken between checks. Never terminate a process by port or PID.
+- Resolve the requested program and arguments from the user or the project's documented startup command. Use the actual working directory and a fresh private `--record` path. The broker launches a direct program without a shell. If the broker is unavailable, preserve existing services and use only a permitted project alternative.
+- Check `status --record FILE` after `spawned`. Report process status and readiness separately. Use `--health-url` only for a side-effect-free GET to `http://127.0.0.1:PORT/path` on the recorded port without credentials, query or fragment. The broker requires the direct process to own the listener. A child-owned listener can prevent this check even if the service is running. Do not bypass ownership checks or follow redirects.
 - Stop only a process tracked by the matching record, and only when the user requested the stop or authorized cleanup. If the project provides a safe graceful-shutdown flow, prefer it when available and within that authorization. `stop --record FILE` forcefully calls Windows `TerminateProcess` on the recorded direct process. It does not enumerate or stop the process tree; do not assume child processes exited or survived. After stopping, recheck the actual process status and port. If ownership is uncertain or there is no matching record, preserve the process and report the ambiguity.
-- The `port` command is observational and does not grant permission to stop the listener. Preserve unrelated user services.
 
 ## PowerShell example
 
-From the repository root, substitute the project path and the exact local command for the current project:
+Substitute the resolved helper path, project directory and authorized command. Check each result before the next command.
 
 ```powershell
-$tool = 'AI\Codex\tools\runtime_manager.py'
+$tool = '<resolved-absolute-path-to-runtime_manager.py>'
 $record = Join-Path $env:LOCALAPPDATA ("codex-runtime-" + [guid]::NewGuid().ToString('N') + '.json')
 python -B $tool port --port 8765
 python -B $tool start --cwd '<project-root>' --port 8765 --record $record -- python -B -m http.server 8765 --bind 127.0.0.1

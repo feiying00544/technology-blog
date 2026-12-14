@@ -13,14 +13,14 @@ This current-format project skill is named `init-project` so it does not conflic
 
 - If the user provides no extra instructions, scan the current workspace root and produce Simplified Chinese output.
 - If the user provides a subpath or focus area, sample that area first, but still scan root-level project marker files.
-- If `.github/copilot-instructions.md` already exists, ask whether to overwrite, incrementally update, or cancel.
+- For inspection or a draft, report in chat without writing. If the file exists, use the user's explicit update mode or ask whether to update incrementally, overwrite or cancel. Preserve manual sections during an incremental update and recheck for intervening edits before writing.
 
 ## Required workflow
 
 1. Identify project type and technology stack.
    - Look for build and package files: `pom.xml`, `build.gradle*`, `build.sbt`, `package.json`, lockfiles, `go.mod`, `Cargo.toml`, `*.csproj`, `*.sln`, `CMakeLists.txt`, and `Makefile`.
    - Look for container, CI, documentation, VCS, and IDE/tooling markers.
-   - Read the most important build files and README-style files.
+   - Read applicable repository rules, key build files and README-style files. Exclude dependency caches, generated outputs and historical project copies from the live project inventory. Keep credentials and private values out of generated instructions.
 2. Scan the directory structure.
    - Summarize root-level modules and key source directories.
    - Avoid guessing; base every module description on file names, README content, or directory contents.
@@ -31,7 +31,7 @@ This current-format project skill is named `init-project` so it does not conflic
    - Record linters, formatters, test frameworks, build profiles, and whether tests are skipped by default.
 5. Identify observability, configuration, environments, and data stores.
    - Record logging frameworks, config formats, metrics/tracing systems, databases, queues, and variant mechanisms.
-6. Ask only for information that cannot be detected automatically, such as internal project name, default branch, special review rules, or output language.
+6. Ask only for missing facts that materially affect the requested guidance. Omit optional unknown details. Do not convert temporary exceptions, local machine paths or the current session's model list into permanent project requirements.
 7. Generate `.github/copilot-instructions.md`.
    - Keep stable headings so other skills can read the file reliably:
      - `## 项目概要`
@@ -43,12 +43,12 @@ This current-format project skill is named `init-project` so it does not conflic
      - `## 项目专属注意事项`
      - `## 常用命令`
      - `## 可用的 Copilot Skill`
-   - List current-format skills from `.github/skills/*/SKILL.md`.
-8. Read the generated file back and check that the main sections are present.
+   - List only actual `.github/skills/*/SKILL.md` entries. A repository entry alone cannot establish that a client loaded it.
+8. Read back the file and compare the diff, headings, links and commands with the source evidence. Do not run builds or install dependencies to generate a guide.
 
 ## Output template
 
-Use this skeleton, removing sections where there is no evidence:
+Keep the headings below. Omit unsupported rows and use a brief unknown marker for an empty section.
 
 ~~~markdown
 # GitHub Copilot Instructions — <项目名>
@@ -120,8 +120,7 @@ Use this skeleton, removing sections where there is no evidence:
 
 | Skill | 文件 | 作用 |
 | --- | --- | --- |
-| `/init-project` | `.github/skills/init-project/SKILL.md` | 生成或更新本文件 |
-| `/code-review <改动标识>` | `.github/skills/code-review/SKILL.md` | 对一次代码改动做项目感知评审 |
+| `<实际技能名>` | `<实际相对路径>` | <根据该技能的说明填写> |
 ~~~
 
 ## Constraints

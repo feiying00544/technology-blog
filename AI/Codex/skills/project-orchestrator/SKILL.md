@@ -1,25 +1,29 @@
 ---
 name: project-orchestrator
-description: Plan authorized software work across projects and coordinate agent responsibilities. Use when a request spans repositories or the user explicitly authorizes delegation.
+description: Plan work across repositories, resolve project-specific rules and coordinate explicitly authorized agents. Also works with a single agent.
 ---
 
 # Project Orchestrator
 
-Use this skill to coordinate a scoped task across one or more projects. Loading the skill does not authorize delegation, repository changes, commits, or external actions.
+Start with the requested outcome. Invoking this skill grants no permission to delegate, edit, commit, publish or use external services.
 
-## Default ownership
+## Scope and ownership
 
-- Follow the user's current explicit instructions and applicable project rules first. In applicable work, use these user-selected defaults when the models and agents are available:
-  - The main agent owns analysis, product decisions, art direction, technical planning, the right-side in-app browser, and final acceptance.
-  - Assign code, asset, optimization, and complex tool implementation to `gpt-6.1-terra` at `xhigh`. If unavailable, use `gpt-6.2-sol` at `xhigh`.
-  - Assign documentation, Git actions explicitly confirmed by the user, and basic command work to `gpt-6-luna` at `high`. If Luna is unavailable, check the available model list and parameters before falling back to Terra at `xhigh`; if no allowed model is available, report the constraint.
-- Delegate only when the user explicitly authorized delegation for the current task. Do not treat a prior unrelated authorization or this skill as permission.
+- For each target, identify its actual root, applicable global and nested instructions, local changes, required roles, verification and side effects. Follow host restrictions and current user directions. Apply each project's exceptions only to its own scope. Distinguish a rule being audited from a rule governing the target.
+- The current main agent owns analysis, product and technical decisions, art direction, in-app browser control and final acceptance. Keep the active main model. A configured default or a list of worker models cannot establish the identity or permissions of a running agent.
+- Without explicit delegation authorization for this task, handle permitted work directly. If a project reserves an action for a separate role, isolate that action, explain the conflict and request the missing decision once. Continue independent work. Never infer delegation from skill selection, a past task or available slots.
+
+## Authorized delegation
+
+1. Check available slots, model IDs and supported efforts in the session issuing the assignment. Honor project-specific roles, quota checks and no-substitution rules. Never treat unknown usage as zero or query on behalf of a restricted role.
+2. Apply the user's and project's assignments first. If overrides are permitted and no local assignment applies, prefer `gpt-6.1-terra` at `xhigh` for code, assets, optimization and complex tools, then `gpt-6.2-sol` at `xhigh`. For documentation, confirmed Git actions and basic commands, prefer `gpt-6-luna` at `high`, then Terra at `xhigh` after checking the model ID and effort. Report any fallback. Inherit settings for other unrestricted work.
+3. When the host requires a fresh context for overrides, use `fork_turns="none"`. Include the assigned role, requested model and effort, relevant rules, paths and any prerequisite results in the brief. Omit overrides for inherited full-history agents.
+4. Check the dispatch request and result together. A worker's list of models it could delegate to can differ from the parent's list. A missing option there alone does not invalidate an accepted assignment. If the host rejects the request or reports a different assignment, resolve the mismatch before restricted work. If no permitted route exists, leave that action pending. Do not claim independent runtime verification from a successful dispatch alone.
 
 ## Coordination
 
-- Read the applicable project rules and inspect the current workspace before assigning work. Give each agent a bounded task, relevant paths, constraints, and a clear report format.
-- Keep planning and acceptance with the main agent. Do not delegate final product, design, or runtime acceptance decisions.
-- For UI work, have an assigned agent produce an implementable concept first. The main agent must review and approve it before UI implementation begins.
+- Assign disjoint write scopes and sequence dependent steps. Include the goal, allowed paths and actions, protected changes, checks and expected evidence. Review actual changes and results before accepting a handoff.
+- For UI implementation, review an implementable concept first. Respect any required concept image, independent designer or user approval. A review-only task does not start implementation.
 - Preserve existing user changes and respect each project's own build, data, and release boundaries. A local check does not establish device, platform, or production acceptance.
 - Do not generalize temporary, date-scoped exceptions into standing rules or save them in reusable project guidance.
 

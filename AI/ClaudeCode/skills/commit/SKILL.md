@@ -1,20 +1,19 @@
 ---
 name: commit
 allowed-tools: Bash(git add:*), Bash(git status:*), Bash(git commit:*), Bash(git diff:*), Bash(git log:*), Read
-description: Stage and commit changes following the project's commit convention (auto-detects from CLAUDE.md)
+description: Prepare a scoped Git commit using the project's CLAUDE.md conventions. Stage and commit only after confirmation.
 ---
 
 ## Context
 
-- Git status: !`git status`
-- Staged and unstaged diff: !`git diff HEAD`
-- Existing staged diff: !`git diff --cached`
-- Recent commits (style reference): !`git log --oneline -5`
+- Inspect `git status --short --branch --untracked-files=all`, `git diff` and `git diff --cached` separately. Read relevant untracked files safely. Avoid exposing private content in the proposal.
+- Use `git log --oneline -5` for style only when history exists. An initial commit has no HEAD to diff against.
+- A message or proposal request ends before staging. Only execute a requested commit after confirmation.
 
 ## Your Task
 
-1. Read the current project's CLAUDE.md — locate the "Git Commit" or "Commit" convention section to determine the required commit message format.
-2. If no CLAUDE.md exists or no commit convention section is found, use Conventional Commits as fallback: `type(scope): description`
+1. Check the project's CLAUDE.md and its applicable imports, including any shared AGENTS.md, for commit conventions.
+2. If no convention is defined, use Conventional Commits (`type(scope): description`).
 
 ### Determine Action/Type
 
@@ -52,10 +51,11 @@ Wait for explicit user confirmation before proceeding unless the user already co
 
 ### Execute (after confirmation)
 
-1. Stage ONLY the confirmed files with `git add <file>` (never use `git add .` or `git add -A`)
+1. Recheck the whole index and confirmed content. Stop on drift. Stage only confirmed whole files with a quoted literal pathspec for each file, e.g. `git add -- ':(literal)docs/guide.md'`. Leave any confirmed index-only version untouched. Never stage directories or use `git add .` or `git add -A`.
 2. Re-read `git diff --cached --name-status` and `git diff --cached`; stop if paths or content exceed the confirmed scope. Do not change the index to force a match.
 3. Create the commit with the confirmed message
 4. NEVER include `Co-Authored-By` or any co-author attribution trailer
 5. Maximum 4 lines for the entire commit message (subject + optional body)
+6. Verify the resulting commit and remaining status. On interruption or hook failure, inspect the index and history before retrying.
 
 Do not push, publish, deploy, or perform another external write as part of this skill. Those actions require a separate user request and confirmation.

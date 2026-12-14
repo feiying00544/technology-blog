@@ -1,6 +1,6 @@
 # Go Tool Compatibility
 
-Read this reference only when the user explicitly selects a Go project whose legacy `storage-audit-and-archive` package is available. This adapter is project-specific; the general storage inspector remains read-only and does not require the Go package.
+Use this reference when the legacy Windows Go adapter is selected for the requested archive workflow. The target workspace can use any language. The general storage inspector operates independently.
 
 ## Resolve the same-named installation
 
@@ -30,13 +30,25 @@ For a new batch, prepare and show the exact reviewed CSV, mappings, and separate
 $sourceRoot = '<approved-source-root>'
 $destinationRoot = '<approved-destination-root>'
 $stateRoot = '<selected-shared-state-root>'
-$profile = '<profile-id>'
+$profileId = '<profile-id>'
 $batch = '<batch-id>'
 $reviewedCsv = '<approved-manifest.csv>'
-$plan = Join-Path $stateRoot "$profile\$batch\archive-plan.json"
-& $goTool archive import --input $reviewedCsv --format workspace-archive-csv-v1 --profile $profile --batch $batch --source-root $sourceRoot --destination-root $destinationRoot --state-root $stateRoot --mode archive
-$manifest = Join-Path $stateRoot "$profile\$batch\manifest.json"
+& $goTool archive import --input $reviewedCsv --format workspace-archive-csv-v1 --profile $profileId --batch $batch --source-root $sourceRoot --destination-root $destinationRoot --state-root $stateRoot --mode archive
+if ($LASTEXITCODE -ne 0) { throw 'Inspect import state before continuing' }
+```
+
+Confirm the returned batch, roots and actual manifest path before reconciliation.
+
+```powershell
+$manifest = '<verified-imported-manifest-path>'
 & $goTool archive reconcile --manifest $manifest --state-root $stateRoot
+if ($LASTEXITCODE -ne 0) { throw 'Inspect reconciliation before continuing' }
+```
+
+Inspect the actual imported manifest and reconciliation result before planning. Stop on drift, conflicts, missing records or incomplete coverage. Use a fresh plan path under the verified state root.
+
+```powershell
+$plan = Join-Path $stateRoot "$profileId\$batch\archive-plan-$([guid]::NewGuid().ToString('N')).json"
 & $goTool archive dry-run --manifest $manifest --operation archive --approval-ttl 15m --state-root $stateRoot --out $plan
 ```
 
@@ -60,10 +72,6 @@ After interruption, reconcile the original batch and verify completed and remain
 - When the declared estimate contract reports `payloadReleaseBytes` and `projectedFreeChangeBytes`, same-volume movement has zero payload release and a negative record-overhead delta; cross-volume payload/free-change values may be unknown. Keep capacity sufficiency and assumptions separate from measured free-space change.
 - Do not infer current roots, old state roots, keeper identity, remaining work, or closed status from payload names, a missing source, one receipt, or a preselected scan. Reconcile actual manifests, plans, receipts, and the source and destination before relying on historical records.
 
-## Plans, snapshots, and recovery
-
-Use only snapshot modes and operations declared by current `archive capabilities`. Directory scopes must cover every manifest item and keeper; exact `manifest-files` mode, when available, is per manifest and not a multi-batch transaction. Execution, resume, and restore reuse the saved plan's scope and snapshots; do not add scope flags while consuming a plan.
-
-Import a new archive-mode manifest only after the user approves the exact candidate list, mapping, source/destination/state roots, and intended operation. Reconcile, inspect the normalized manifest, and dry-run after that approval. Execution requires explicit approval of the unchanged plan and digest. After interruption, reconcile the original scope; do not append candidates. A supplement is a separate batch. Restore requires its own supported plan and approval. Verify final receipts against actual destination content and preserve the original recovery procedure.
+## Package maintenance
 
 Never alter Go project receipts, manifests, state roots, service binaries, or installed files during a documentation review. If a future, separately approved package deployment is requested, compare source and destination first, preserve the installed package and binary separately, update only the approved file set, then verify hashes and capability output. Do not copy a generic Skill over the same-named package or restore an old `SKILL.md` as a shortcut.

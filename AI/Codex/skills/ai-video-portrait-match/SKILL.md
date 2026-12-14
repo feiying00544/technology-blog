@@ -1,11 +1,11 @@
 ---
 name: ai-video-portrait-match
-description: Match selected appearance attributes in one or more portraits to reference images, including skin tone, skin texture, hairstyle, hair color, facial hair, or makeup, while preserving each target's identity, pose, and composition. Use for reference-guided portrait retouching, consistent portrait sets, and incremental edits on previous results. 不换脸的人物肤色、质感和发型参考匹配；不用于换脸、身份识别或从零生成角色。 可为人物设定板准备单张参考素材，整板制作或修订由 ai-video-character-boards 处理。
+description: Retouch existing portraits against references while preserving the target's face, pose and composition. 用于人像肤色、肤质、发型、发色、胡须或妆容匹配及增量修图。整板制作交给 ai-video-character-boards。
 ---
 
 # AI 视频 01 · 人像匹配
 
-以参考图指导局部人物修图。只迁移用户指定的外观属性，不把参考人物的五官、姿态、服装或背景带入目标图。支持照片及已有绘制人物，保持目标原有媒介风格。
+以参考图指导局部人物修图。只迁移用户指定的外观属性，不把参考人物的五官、姿态、服装或背景带入目标图。支持照片及已有绘制人物，保持目标原有媒介风格。不用于换脸、身份识别或从零生成角色。只请求修图建议或提示词时，直接交付文字。
 
 ## 明确目标与参考关系
 
@@ -26,7 +26,8 @@ description: Match selected appearance attributes in one or more portraits to re
 
 - 检查每张目标和参考图。对仅提供本地路径的输入，先用图像查看工具读取。
 - 每次调用明确列出输入顺序和角色，例如 `Image 1 = edit target; Image 2 = skin reference; Image 3 = hair reference`。按当前工具协议实际附入图片，不仅在提示词中写文件路径。
-- 每个目标单独生成一个结果。独立目标可在宿主支持时并行；依赖上一版输出的下一阶段必须顺序执行。
+- 若当前工具提供 `referenced_image_paths` 和 `num_last_images_to_include`，所有输入都有本地路径时只传前者。有输入仅在对话中时，先核对最近图片的内容和顺序，仅选能完整覆盖所需输入的最小数量，不混传两种参数。缺少必要图片时只补取缺项。
+- 每个目标单独生成一个结果。依赖上一版输出或最近图片顺序时逐张确认输入，避免新结果挤掉参考图。
 - 同一轮请求同时修改肤色和发型时，通常在一次局部编辑中完成，减少重复生成引起的漂移；增量请求则沿用上一版。
 
 ## 编写局部编辑提示词
@@ -68,12 +69,12 @@ description: Match selected appearance attributes in one or more portraits to re
 
 ## 保存和交付
 
-内置生成工具若返回默认生成目录，先取到实际输出文件，再复制到用户选定的输出目录。不把提示词中的保存路径视为已写入成功。
+按宿主协议展示生成结果。需要落盘时，核对本次工具返回的文件或支持的导出方式，再复制到指定目录。只有对话预览时如实标注，不能按目录里最新文件猜测来源。
 
 - 未获准覆盖时，用有含义的新文件名，例如 `<stem>_skin_matched.png`、`<stem>_skin_hair_matched.png`；已有同名文件则选择版本后缀。保持真实文件格式及扩展名一致。
 - 可用 [scripts/save_outputs.py](scripts/save_outputs.py) 批量复制并校验 SHA-256。脚本仅做原样文件复制，不编辑、转换、缩放或上传图片；有同名目标、重复目标或缺失来源时会在写入前报错。
 - 发现实际尺寸变化或未达到明确要求的地方，如实说明；不要把图像查看或复制成功说成外观完全一致。
-- 按当前工具规则展示结果，提供最终绝对路径链接，简述修改范围、检查结果和重要局限。保留原图、上一版及生成源文件，不自动删除。
+- 只为已核实的本地成品提供绝对路径链接，简述修改范围、检查结果和重要局限。保留原图、上一版及生成源文件，不自动删除。
 - 不把用户照片、姓名、本次机器路径或其他个人资料打包进 skill；不额外上传到服务或建立人物库。
 
 复制示例（将占位符替换为实际已生成文件与用户选定的目的地；脚本路径以 skill 安装目录为基准）：
