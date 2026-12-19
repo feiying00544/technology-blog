@@ -45,3 +45,19 @@ Interpret the exit code and blockers together:
 - `4`: prior-report verification mismatch.
 
 Any global blocker suppresses `review_candidates`. A row may be listed as a review candidate only when the manifest declares itself complete, the tree has complete coverage, all files are listed and relationships are consistent, and the row is explicitly `superseded` with `original: false`, has one different official version, is not linked from another manifest entry, and is not a hard link. This is a prompt for human review, never a deletion or movement decision. Check every item's dependencies, current use, authoritative keeper, rights, acceptance role, and recovery path independently.
+
+## go-tool
+
+- Root: `F:\code\go-tool`; read `AGENTS.md`, `docs/CODING_STANDARDS.md`, and the relevant module documentation before classifying.
+- Protect live MySQL data, application and backup databases, DPAPI/key files, active service state, local ledgers, and running worktrees. Do not print secrets from `config/gameConfig` or inspect personal/business records without a specific request.
+- Build output, Go caches, browser caches, test output, evidence, and nested worktrees can coexist in `output/`; inspect exact contents and references instead of classifying the whole tree from its name.
+- Historical test archive records are under `output/_local-test-archive-verification/archive-manifest.json`; reconcile the receipt and destination hashes rather than re-archiving. A missing source does not prove the destination is valid.
+- NFSNL history references output under `output/_local-tests/modules/game-data-tool/`; inspect numbered `go-build*/bNNN` structure and follow each version's v1-v20 manifest/supersedes link and exact keeper evidence before identifying a copy. Preserve SQL data and active worktrees.
+- The historical payload `F:\tmp\go-tool-archive-20261121` does not identify the state-root of older batches. The shared state-root is `output/workspace-archive`; the later batch is profile `go-tool`, batch `builds-1638-20261121`. Reconcile its manifests and receipts at that profile/batch path before relying on its current state. The profile/batch identities of earlier historical batches remain unknown. Do not infer or migrate them. Check current contents before starting a new shared batch.
+
+## Windows system and application storage
+
+- Resolve whether the user's goal concerns reclaimable capacity, safe relocation, application repair, or an audit only. Keep Windows-managed locations, installed applications, user profiles, package stores, databases, caches, and service data distinct.
+- Disk-cleaner output is bounded by the selected targets and budgets. Identify omitted targets, access errors, reparse/hard-link behavior, and partial-limit states before comparing totals.
+- Capture volume free space and allocation data at the same review point as the file inventory. Concurrent builds, downloads, updates, and application writes can make before/after directory-size differences misleading.
+- Prefer the owning application's supported cache-clear, move, or repair operation when a path is application-managed. Do not move live files while their owner is running unless the owning tool and user's approved plan expressly support it.

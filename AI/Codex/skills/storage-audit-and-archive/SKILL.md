@@ -5,6 +5,8 @@ description: Audit storage, trace keepers and recovery paths, and review an expl
 
 # Storage Audit and Archive
 
+The canonical source for this Skill is maintained in the technology-blog AI/Codex/skills tree; client discovery entries must reference that source rather than maintain separate copies. Keep project-specific runtime notes in the applicable project reference.
+
 Help the user reach the stated storage or recovery goal. First establish whether they want an audit, capacity estimate, relocation, archive review, replay, or restore. Do not turn an investigation into cleanup, or treat an archive request as permission to delete.
 
 ## Establish scope and evidence
@@ -17,9 +19,9 @@ Help the user reach the stated storage or recovery goal. First establish whether
 
 ## Choose the relevant workflow
 
-- For a local directory inventory or manifest review, read [read-only storage review](references/storage-review.md). Its `storage_inspector.py` workflow never moves or deletes files.
+- For a local directory inventory or manifest review, read [read-only storage review](references/storage-review.md). It uses the [storage inspector](../../tools/storage_inspector.py) and adjacent `asset_inspector.py`; this Python workflow never moves or deletes files.
 - For a current-session archive review, selected-thread replay, or new session-linked archive, read [session-linked archive review](references/session-archive.md). A session locator is context, not a CLI argument or authorization.
-- Identify the loaded Skill by its physical path. The shared Python inspector is read-only. A same-named project source or installed Go runtime can have a different interface. Do not synchronize them by name. For a selected legacy Go adapter on Windows, read [Go tool compatibility](references/go-tool-compatibility.md) before using its package, regardless of the target project's language.
+- Identify the loaded Skill through its canonical source reference. The Python inspector and Go CLI are separate tools with separate contracts. For Go CLI operations, read [Go tool compatibility](references/go-tool-compatibility.md) and [CLI workflows](references/cli-workflows.md); for client discovery and canonical-source maintenance, read [deployment and discovery](references/deployment.md).
 - For provenance, official versions, source references, or batch material approval, use `asset-workflow` when available. Archive classification still needs its own keeper, usage, and recovery evidence.
 
 ## Review before action
@@ -32,4 +34,7 @@ For an audit or replay, finish with the findings. For movement, verify that curr
 
 Reconcile the original manifest, receipt and both endpoints, including after a zero exit. Count verified arrivals, remaining sources, copies present at both ends, missing items, mismatches and unreadable items separately. Check path, size and hash before declaring an arrival. Report partial or conflicting results explicitly. After interruption preserve the original records, diagnose any incomplete progress and recheck the plan before retrying. Never add new files to a partially completed batch.
 
-Keep an existing same-named runtime package intact; do not use an older package to overwrite the global entry.
+Keep client discovery as a reference to the canonical Skill source; do not maintain a second Skill body in a client cache.
+
+
+For the go-tool workspace deployment, resolve the CLI and strategy asset through `output/skills/storage-audit-and-archive/` as described in the Go tool references. This location is specific to that workspace deployment, not a universal installation path.

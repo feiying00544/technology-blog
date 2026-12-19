@@ -1,26 +1,27 @@
 # Go Tool Compatibility
 
-Use this reference when the legacy Windows Go adapter is selected for the requested archive workflow. The target workspace can use any language. The general storage inspector operates independently.
+Use this reference for the Go CLI in the go-tool workspace. The target workspace can use any language. The general storage inspector operates independently.
 
-## Resolve the same-named installation
+## Resolve the workspace runtime
 
-On Windows, resolve the existing user package independently of the current directory:
+For the go-tool workspace, resolve the selected CLI and strategy file from the repository's ignored runtime output tree. From the repository root:
 
 ```powershell
-$userSkill = Join-Path ([Environment]::GetFolderPath('UserProfile')) '.codex\skills\storage-audit-and-archive'
-$goTool = Join-Path $userSkill 'bin\go-tool.exe'
+$runtimeRoot = Join-Path (Resolve-Path '.').Path 'output\skills\storage-audit-and-archive'
+$goTool = Join-Path $runtimeRoot 'bin\go-tool.exe'
+$targets = Join-Path $runtimeRoot 'assets\diskCleanerTargets.json'
 ```
 
-Use the executable inside that package, not `PATH`, a repository-relative filename, or a running service executable. If the user package or executable is missing, or the host is not Windows, do not use the Go archive CLI; continue only with supported read-only review. Never install, copy, replace, relaunch, or upgrade this package or executable as part of a review.
+Do not resolve the CLI from a client cache, Skill source directory, `PATH`, or a running service binary. If the runtime executable or strategy asset is absent, stop CLI work and continue only with supported read-only review. Do not copy or rebuild those assets during a review.
 
-Before any Go CLI operation, query both command families using the one resolved executable and follow its current version, schema, format, and operation declarations:
+Before any Go CLI operation, query both command families through the same absolute executable and follow its current version, schema, format, and operation declarations:
 
 ```powershell
 & $goTool disk-cleaner capabilities --json
 & $goTool archive capabilities --json
 ```
 
-The old package may expose read-only `disk-cleaner` analysis and `archive` reconciliation plus reversible movement. These are separate capabilities. Do not assume a command or option from a prior version; stop if a required operation is not declared.
+The Go CLI and Python storage inspector are separate tools with separate capabilities. Never assume a command or option from another implementation or prior version.
 
 ## Approved archive lifecycle
 
@@ -74,4 +75,4 @@ After interruption, reconcile the original batch and verify completed and remain
 
 ## Package maintenance
 
-Never alter Go project receipts, manifests, state roots, service binaries, or installed files during a documentation review. If a future, separately approved package deployment is requested, compare source and destination first, preserve the installed package and binary separately, update only the approved file set, then verify hashes and capability output. Do not copy a generic Skill over the same-named package or restore an old `SKILL.md` as a shortcut.
+Do not alter Go project receipts, manifests, state roots, service binaries, or runtime files while performing a read-only review. Runtime asset changes follow the user's separate project instructions and are outside this Skill workflow.
