@@ -16,9 +16,26 @@ class ReviewError(Exception):
     pass
 
 
-def read_input(path):
+def is_link(path):
+    if asset.is_link(path):
+        return True
+    if os.name != "nt":
+        return False
+    try:
+        return bool(getattr(path.lstat(), "st_file_attributes", 0) & 0x400)
+    except FileNotFoundError:
+        return False
+
+
+def require_local(path):
     asset.require_local(path)
-    if any(asset.is_link(part) for part in (path, *path.parents)):
+    if os.name == "nt" and any(is_link(part) for part in (path, *path.parents)):
+        raise ReviewError("Linked input or output paths are not supported")
+
+
+def read_input(path):
+    require_local(path)
+    if any(is_link(part) for part in (path, *path.parents)):
         raise ReviewError("Linked input is not supported")
     before = path.stat()
     if before.st_size > 10 * 1024 * 1024 or not stat.S_ISREG(before.st_mode):
@@ -65,44 +82,47 @@ def scan(root, policy, scopes):
     while stack:
         directory = stack.pop()
         try:
-            if asset.is_link(directory) or not directory.resolve(strict=True).is_relative_to(root):
+            if is_link(directory) or not directory.resolve(strict=True).is_relative_to(root):
                 raise ReviewError("Directory escaped root")
             before = directory.lstat()
             with os.scandir(directory) as iterator:
                 entries = sorted(iterator, key=lambda e: (e.name.casefold(), e.name))
             after = directory.lstat()
-            if asset.is_link(directory) or identity(before) != identity(after) or not directory.resolve(strict=True).is_relative_to(root):
+            if is_link(directory) or identity(before) != identity(after) or not directory.resolve(strict=True).is_relative_to(root):
                 raise ReviewError("Directory changed during scan")
             for entry in entries:
-                path = Path(entry.path)
-                rel = path.relative_to(root).as_posix()
-                matching = sorted((kind for p, kind in boundaries if under(rel, p)))
-                if matching:
-                    skipped.append({"path": rel, "reason": "protected" if "protect" in matching else "excluded"})
-                    continue
-                if asset.is_link(path):
-                    skipped.append({"path": rel, "reason": "link"})
-                elif entry.is_dir(follow_symlinks=False):
-                    stack.append(path)
-                elif entry.is_file(follow_symlinks=False):
-                    st = path.lstat()
-                    if not stat.S_ISREG(st.st_mode) or asset.is_link(path) or asset.is_link(directory) or not directory.resolve(strict=True).is_relative_to(root):
-                        raise ReviewError("File or parent changed during inspection")
-                    row = {"path": rel, "size_bytes": st.st_size, "identity": identity(st), "hard_link": st.st_nlink > 1}
-                    if any(under(rel, scope) for scope in scopes):
-                        with path.open("rb") as handle:
-                            asset.verify_open_handle(handle, root, path)
-                            opened = os.fstat(handle.fileno())
-                            digest = hashlib.sha256()
-                            for block in iter(lambda: handle.read(1024 * 1024), b""):
-                                digest.update(block)
-                            final = os.fstat(handle.fileno())
-                        if identity(st) != identity(opened) or identity(opened) != identity(final) or identity(final) != identity(path.lstat()) or asset.is_link(path):
-                            raise ReviewError("File changed during hashing")
-                        row["sha256"] = digest.hexdigest()
-                    files.append(row)
-                else:
-                    skipped.append({"path": rel, "reason": "special_file"})
+                try:
+                    path = Path(entry.path)
+                    rel = path.relative_to(root).as_posix()
+                    matching = sorted((kind for p, kind in boundaries if under(rel, p)))
+                    if matching:
+                        skipped.append({"path": rel, "reason": "protected" if "protect" in matching else "excluded"})
+                        continue
+                    if is_link(path):
+                        skipped.append({"path": rel, "reason": "link"})
+                    elif entry.is_dir(follow_symlinks=False):
+                        stack.append(path)
+                    elif entry.is_file(follow_symlinks=False):
+                        st = path.lstat()
+                        if not stat.S_ISREG(st.st_mode) or is_link(path) or is_link(directory) or not directory.resolve(strict=True).is_relative_to(root):
+                            raise ReviewError("File or parent changed during inspection")
+                        row = {"path": rel, "size_bytes": st.st_size, "identity": identity(st), "hard_link": st.st_nlink > 1}
+                        if any(under(rel, scope) for scope in scopes):
+                            with path.open("rb") as handle:
+                                asset.verify_open_handle(handle, root, path)
+                                opened = os.fstat(handle.fileno())
+                                digest = hashlib.sha256()
+                                for block in iter(lambda: handle.read(1024 * 1024), b""):
+                                    digest.update(block)
+                                final = os.fstat(handle.fileno())
+                            if identity(st) != identity(opened) or identity(opened) != identity(final) or identity(final) != identity(path.lstat()) or is_link(path):
+                                raise ReviewError("File changed during hashing")
+                            row["sha256"] = digest.hexdigest()
+                        files.append(row)
+                    else:
+                        skipped.append({"path": rel, "reason": "special_file"})
+                except (OSError, ReviewError, asset.AssetError) as exc:
+                    errors.append({"path": Path(entry.path).relative_to(root).as_posix(), "reason": str(exc)})
         except (OSError, ReviewError, asset.AssetError) as exc:
             errors.append({"path": directory.relative_to(root).as_posix(), "reason": str(exc)})
     return sorted(files, key=lambda x: x["path"]), sorted(skipped, key=lambda x: x["path"]), errors
@@ -224,7 +244,7 @@ def review(root, manifest, manifest_complete, policy, scopes, input_hashes, cont
     hashes = [{"size_bytes": k[0], "sha256": k[1], "paths": v} for k, v in sorted(hash_groups.items()) if len(v) > 1]
     status = "incomplete" if errors or skipped or "unlisted_files" in blockers or "manifest_not_declared_complete" in blockers else "findings" if issues or policy_issues else "complete"
     root_st = root.stat()
-    if (initial_root.st_dev, initial_root.st_ino) != (root_st.st_dev, root_st.st_ino) or asset.is_link(root):
+    if (initial_root.st_dev, initial_root.st_ino) != (root_st.st_dev, root_st.st_ino) or is_link(root):
         raise ReviewError("Root identity changed during scan")
     return {"schema_version": 1, "type": "storage_review", "status": status,
             "root": str(root), "root_identity": [root_st.st_dev, root_st.st_ino], "input_sha256": input_hashes,
@@ -235,6 +255,11 @@ def review(root, manifest, manifest_complete, policy, scopes, input_hashes, cont
 
 
 def main(argv=None):
+    if argv is None:
+        argv = sys.argv[1:]
+    if argv and argv[0] == "--v2":
+        import storage_inventory_v2
+        return storage_inventory_v2.main(argv[1:])
     parser = argparse.ArgumentParser(description=__doc__, epilog="Exit: 0 complete, 1 findings, 2 invalid or incomplete, 4 verification mismatch.")
     parser.add_argument("root", type=Path)
     parser.add_argument("--manifest", type=Path)
@@ -244,14 +269,14 @@ def main(argv=None):
     parser.add_argument("--output", type=Path)
     args = parser.parse_args(argv)
     try:
-        asset.require_local(args.root)
-        if asset.is_link(args.root) or not args.root.is_dir(): raise ReviewError("Root must be an ordinary directory")
+        require_local(args.root)
+        if is_link(args.root) or not args.root.is_dir(): raise ReviewError("Root must be an ordinary directory")
         root = args.root.resolve(strict=True)
         for path in (args.manifest, args.policy, args.verify, args.output):
-            if path: asset.require_local(path)
+            if path: require_local(path)
         if args.output:
             if args.output.resolve().is_relative_to(root): raise ReviewError("Output must be outside the inspected root")
-            if args.output.exists() or asset.is_link(args.output): raise ReviewError("Output already exists")
+            if args.output.exists() or is_link(args.output): raise ReviewError("Output already exists")
         if args.verify and args.verify.resolve().is_relative_to(root):
             raise ReviewError("Verification report must be outside the inspected root")
         hashes = {"manifest": read_input(args.manifest) if args.manifest else None,
@@ -271,7 +296,7 @@ def main(argv=None):
             target = root.joinpath(*scope.split("/"))
             for component in (target, *target.parents):
                 if component == root: break
-                if asset.is_link(component): raise ReviewError("Hash scope contains a link")
+                if is_link(component): raise ReviewError("Hash scope contains a link")
             if not target.exists() or not target.resolve(strict=True).is_relative_to(root):
                 raise ReviewError("Hash scope must be an existing child of root")
         control_paths = set()

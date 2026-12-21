@@ -326,27 +326,46 @@
   "storage-audit-and-archive": {
     "title": "存储清点与归档审查",
     "category": "工具管理",
-    "summary": "按明确本地范围与完整清单核对文件、保护边界和版本关系，形成可复核候选与恢复证据。",
-    "keywords": ["存储清点", "归档审查", "素材版本", "文件清单", "恢复", "保护范围"],
+    "summary": "对明确选择的本地范围进行只读素材审查或可续扫元数据清点，并检查历史归档回执的一致性与证据边界。",
+    "keywords": [
+      "存储清点",
+      "归档审查",
+      "素材版本",
+      "文件清单",
+      "断点续扫",
+      "恢复",
+      "保护范围"
+    ],
     "usage": [
-      "只使用用户明确选择的本地根目录；按需用 UTF-8 policy 指定保护或排除路径，并把 manifest、policy 和报告放在扫描根目录外。",
+      "先区分 V1 素材 manifest 审查和 V2 多根元数据 inventory；只使用用户明确选择的本地根目录，并把控制文件与报告放在扫描根目录外。",
       "人工确认 manifest 的 complete:true，列出根目录全部普通文件，并记录已知素材引用；显式选择 hash-scope 才读取对应文件内容计算 SHA-256。",
-      "查看扫描状态、阻断项、清单冲突、入链、硬链接、原件和唯一正式版本；只有明确 superseded 且显式 original:false 的版本才可能列入候选。",
-      "获批计划前用 --verify 对相同根目录、清单、policy 与 hash 范围重算；按独立归档流程核对 keeper、恢复路径和精确操作范围。"
+      "V2 每卷只指定一个已存在空报告目录，单次提供完整源集；partial 续扫时重验旧前缀并为所有卷提供旧报告，输出到新的空目录。",
+      "可用 --max-entries 限制新枚举行数，或用正有限数 --max-seconds 设置软预算；计时含旧前缀重验，不能打断单次 I/O、末尾复验或报告写入。",
+      "V1 只在显式 hash-scope 读取文件内容；V2 只报告元数据与逻辑大小，purpose、retention、review 和 usage 保持 unknown，partial 不代表完整覆盖。",
+      "查看 V1 阻断项、清单冲突、入链、硬链接、原件和唯一正式版本；V2 verify 检查报告结构和摘要，inventory-compare 不能证明归属或归档。",
+      "只读审查与比较不构成移动授权；按独立归档流程核对 keeper、恢复路径和精确操作范围。历史回执可用 storage_receipt_review.py 核对输入间一致性，但不访问端点、不证明当前状态或授权操作。",
+      "V2 classify 可用重复 --profile ROOT_ID=PROFILE 绑定来源；未映射来源默认为 generic。profile 支持 go-tool、mini-game、codex、chatgpt、generic，其他未指定根默认为 generic。可选 --repo 绑定绝对仓库根，--protect 重复指定 root-relative 保护路径。"
     ],
     "examples": [
       {
         "label": "审查已确认素材的旧版本",
-        "text": "请先用 asset_inspector.py 检查此素材子目录和 manifest，再用 storage_inspector.py 对同一 ROOT 与清单生成只读报告。核对完整性、引用、原件和正式版本，先不要移动或删除。"
+        "text": "请用 storage_inspector.py --v2 对我明确选择的多个本地目录做只读元数据清点，按源卷分别写入已存在的空报告目录；若需续扫，重验所有源根及每卷 partial 报告并输出新报告。核对覆盖与 unknown，不要移动或删除。"
       }
     ],
     "notes": [
-      "storage_inspector.py 只读扫描并报告人工复核候选；不产生可执行归档清单、不移动或删除文件，也不估算可回收空间。",
+      "V1 storage_inspector.py 只读扫描素材 manifest 并报告人工复核候选；V2 提供只读多根分卷清点、partial checkpoint、verify 和 inventory-compare。两者均不产生可执行归档清单，不移动或删除文件，也不估算可回收空间。",
+      "V2 要求每个源卷一个已存在空报告目录，并在源集和策略一致时为所有卷一起续扫；重验旧前缀并写新完整报告会额外消耗枚举时间与报告空间。",
+      "V2 purpose、retention、review 与 usage 不作推断；报告完整性摘要不是签名、文件内容证明、所有权证明、业务验收或操作授权。",
       "缺少 complete:true、未列出的文件、跳过路径、扫描错误、清单冲突或 policy 冲突会阻断候选；无 manifest 时也不产生候选。",
       "旧版缺失 original 声明按未知处理；candidate 还要求同一 asset_id 恰有一个不同 version 的 official、无入链且不是硬链接。complete 是人工声明，不会发现隐式引用。",
-      "报告按敏感信息处理。--verify 不授予移动权限。实际归档需单独批准精确计划摘要，中断或退出码为零时仍要逐项对账源端、目标端和回执。"
+      "报告按敏感信息处理。--verify 不授予移动权限。实际归档需单独批准精确计划摘要，中断或退出码为零时仍要逐项对账源端、目标端和回执。",
+      "classify status 为 complete/partial；不完整扫描、未采集项、变化或显式仓库无法核验均为 partial 且退出码 2。未提供 --repo 时 Git 状态为 unverified。分类不提供执行授权。"
     ],
-    "related": ["storage_inspector.py", "asset-workflow", "asset_inspector.py"]
+    "related": [
+      "storage_inspector.py",
+      "asset-workflow",
+      "asset_inspector.py"
+    ]
   },
   "data-change-review": {
     "title": "数据变更审阅",

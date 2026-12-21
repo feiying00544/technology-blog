@@ -101,6 +101,8 @@ python -B AI\Codex\tools\storage_inspector.py $root --manifest $manifest --verif
 
 `storage_inspector.py` 默认仅读取文件元数据；只在确有需要且选定具体范围时传重复的 `--hash-scope REL`。`--policy` 可列出 root-relative `protect` 和 `exclude` 路径；被跳过的范围会阻断候选输出。`--verify` 严格比较重算结果和文件身份、大小与修改时间；未指定 `--hash-scope` 时不验证文件内容，也不保证抵御同用户的恶意并发替换。它不是密码学签名或移动授权。报告含本机路径、文件名、元数据与输入摘要，按敏感信息处理。工具只报告逻辑大小，不估算可回收空间，也不会移动、归档或删除文件。
 
+`storage_inspector.py --v2 scan` 提供多根、分卷报告的可续扫元数据清单；使用前先读 [V2 storage review](skills/storage-audit-and-archive/references/storage-review.md)。V2 必须显式提供所有源根和每卷一个已存在空报告目录，报告目录与源分离并位于对应物理卷。partial checkpoint 续扫会重验已覆盖前缀，且要求重新提供完整源集与每卷旧报告；新输出报告仍完整重写，因此会增加枚举时间和报告空间。可用 `--max-entries` 或正有限数 `--max-seconds` 限制单次新增枚举行数或软预算；时间到达不会打断单次 I/O、前缀重验、末尾身份复验或报告写入。V2 verify 仅检查报告完整性与内部摘要。V2 inventory-compare 只比较完整报告中的文件路径、身份和逻辑大小；usage、保留要求与归属仍为 unknown，缺失不代表已归档。V2 incremental 通过 `--previous`、`--current` 和精确 `--root` 对比两份已验证清单；可选 `--hash-file ROOT_ID=RELATIVE_PATH` 只哈希显式文件，并受总字节预算限制，`--hash-cache` 仅在前一清单摘要、policy、source set、文件 identity 与完整回执均匹配时复用摘要。输出须完整消费并核对 footer；partial 不代表未显示项 unchanged。工具不移动或删除文件。V2 classify 可在清单验证后用可重复的 `--profile ROOT_ID=PROFILE` 绑定 profile；未指定的来源默认为 generic。可选绑定 `--repo` 与重复的 `--protect`；输出 A-E 人工审查分类。未提供仓库时 Git 状态为 unverified；源扫描不完整、未采集项或变更，以及显式仓库无法核实，均使结果为 partial 且退出码为 2。分类不产生执行授权。
+
 ## 数据变更审查
 
 `data-change-review` 用于在获批应用更新前比较已有和传入的 UTF-8 CSV/JSON 数据。`data_diff.py` 是只读差异预览，不写数据库、不导入记录，也不把“仅原有”行当作删除建议。示例中的路径和键字段须替换为真实输入；输出路径必须尚不存在。
@@ -187,6 +189,7 @@ python -B $tool check --home $emptyHome --project $project --maintenance-source 
 - [`tools/data_diff.py`](tools/data_diff.py)：只读比较键控 CSV/JSON 行，输出差异类别及行/列摘要，并可用先前报告复核输入未变。
 - [`tools/asset_inspector.py`](tools/asset_inspector.py)：清点显式素材根目录中的受支持媒体，核对 manifest 路径、引用和正式版本；不决定质量、版权或审批。
 - [`tools/storage_inspector.py`](tools/storage_inspector.py)：复核显式根目录、完整资产 manifest 与可选 policy；默认只读元数据，输出人工复核候选，不执行归档或删除。它与 `asset_inspector.py` 共用清单解析模块，两个文件须保持在同一 `tools` 目录。
+- [`tools/storage_receipt_review.py`](tools/storage_receipt_review.py)：按显式输入核对历史归档 receipt 与 manifest-members 映射；不访问记录端点、不证明当前状态、不授权操作。输入含敏感路径元数据，必须按边界与上限处理。
 
 视觉比较的 JSON 报告和 PNG 差异图分别新建；若第二个输出失败，第一个已写出的文件不会保证撤回。重复运行请指定新的输出路径。
 

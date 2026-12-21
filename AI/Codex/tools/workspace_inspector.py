@@ -9,6 +9,7 @@ from pathlib import Path
 import stat
 import subprocess
 import sys
+import zlib
 
 
 class InspectionError(Exception):
@@ -254,6 +255,149 @@ def compare(repo, baseline_path, chosen):
             "consistency": current["consistency"], "files": out}
 
 
+def _path_key(path):
+    return os.path.normcase(os.path.normpath(path))
+
+
+def _overlapping_paths(left, right):
+    try:
+        common = os.path.commonpath((left, right))
+    except ValueError:
+        return False
+    return common == left or common == right
+
+
+def _source_map(manifest):
+    """Validate source identities independently of mutable directory timestamps."""
+    sources = manifest.get("sources")
+    result, paths = {}, []
+    for source in sources:
+        root = source["root_id"]
+        path = _path_key(source["path"])
+        ident = source.get("identity")
+        volume = source.get("volume")
+        if (not isinstance(ident, list) or len(ident) != 8
+                or any(type(v) is not int for v in ident)
+                or any(ident[i] < 0 for i in (0, 1, 2, 3, 6, 7))
+                or not ident[0] or not ident[1] or not stat.S_ISDIR(ident[2])
+                or ident[7] & 0x400 or not isinstance(volume, str) or not volume
+                or volume != manifest.get("volume")):
+            raise InspectionError("Unknown or invalid source identity")
+        physical = source.get("physical_volume")
+        if "physical_volume" in source and (not isinstance(physical, str) or not physical):
+            raise InspectionError("Unknown physical volume")
+        if any(_overlapping_paths(path, old) for old in paths):
+            raise InspectionError("Aliased or overlapping source roots")
+        paths.append(path)
+        result[root] = (path, volume, ident[0], ident[1], physical)
+    return result
+
+
+def _counts():
+    return {"baseline_files": 0, "baseline_bytes": 0, "current_files": 0, "current_bytes": 0,
+            "added_files": 0, "added_bytes": 0, "missing_files": 0, "missing_bytes": 0,
+            "resized_files": 0, "resized_bytes_delta": 0, "replaced_files": 0,
+            "replaced_old_bytes": 0, "replaced_new_bytes": 0}
+
+
+def inventory_compare_data(baseline, old_rows, current, new_rows):
+    """Compare already validated V2 reports; no file content or ownership inference."""
+    old_sources, new_sources = _source_map(baseline), _source_map(current)
+    if old_sources != new_sources or baseline.get("policy") != current.get("policy"):
+        raise InspectionError("Source identity or policy mismatch")
+    boundaries = {}
+    for label, rows in (("baseline", old_rows), ("current", new_rows)):
+        boundaries[label] = {"protected": 0, "excluded": 0, "error": 0, "other_skipped": 0}
+        for row in rows:
+            if row["kind"] == "error":
+                boundaries[label]["error"] += 1
+            elif row["kind"] == "skipped":
+                reason = row.get("reason")
+                boundaries[label][reason if reason in ("protected", "excluded") else "other_skipped"] += 1
+    if (baseline.get("status") != "complete" or current.get("status") != "complete"
+            or any(sum(v.values()) for v in boundaries.values())):
+        return {"status": "incomplete", "reason": "coverage_unknown", "boundaries": boundaries,
+                "authority": "review_only_no_move_or_delete"}
+    roots = {root: _counts() for root in old_sources}
+    def files(rows, sources):
+        output = {}
+        seen_roots = set()
+        for row in rows:
+            root, path, kind = row["root_id"], row["path"], row["kind"]
+            if not path:
+                ident = row.get("identity", [])
+                if kind != "directory" or len(ident) != 8 or tuple(ident[:2]) != sources[root][2:4]:
+                    raise InspectionError("Root row identity mismatch")
+                seen_roots.add(root)
+            if kind == "file":
+                ident = row["identity"]
+                if not ident[0] or not ident[1]:
+                    raise InspectionError("Unknown file identity")
+                key = (root, _path_key(path))
+                if key in output:
+                    raise InspectionError("Aliased file path")
+                output[key] = row
+        if seen_roots != set(sources):
+            raise InspectionError("Missing root row")
+        return output
+    old, new = files(old_rows, old_sources), files(new_rows, new_sources)
+    for root, path in old.keys() | new.keys():
+        a, b, count = old.get((root, path)), new.get((root, path)), roots[root]
+        if a:
+            count["baseline_files"] += 1
+            count["baseline_bytes"] += a["size_bytes"]
+        if b:
+            count["current_files"] += 1
+            count["current_bytes"] += b["size_bytes"]
+        if not a:
+            count["added_files"] += 1
+            count["added_bytes"] += b["size_bytes"]
+        elif not b:
+            count["missing_files"] += 1
+            count["missing_bytes"] += a["size_bytes"]
+        elif a["identity"][:2] != b["identity"][:2]:
+            count["replaced_files"] += 1
+            count["replaced_old_bytes"] += a["size_bytes"]
+            count["replaced_new_bytes"] += b["size_bytes"]
+        elif a["size_bytes"] != b["size_bytes"]:
+            count["resized_files"] += 1
+            count["resized_bytes_delta"] += b["size_bytes"] - a["size_bytes"]
+    total = _counts()
+    for count in roots.values():
+        if (count["current_files"] != count["baseline_files"] + count["added_files"] - count["missing_files"]
+                or count["current_bytes"] != count["baseline_bytes"] + count["added_bytes"] - count["missing_bytes"]
+                + count["resized_bytes_delta"] + count["replaced_new_bytes"] - count["replaced_old_bytes"]):
+            raise InspectionError("Reconciliation mismatch")
+        for key in total:
+            total[key] += count[key]
+    return {"status": "complete", "authority": "review_only_no_move_or_delete",
+            "measurement": "logical_bytes_not_reclaimable", "missing_is_not_archived": True,
+            "git_new_does_not_establish_ownership": True, "identity_is_not_content_hash": True,
+            "boundaries": boundaries, "totals": total, "roots": roots}
+
+
+def inventory_compare(baseline_path, current_path):
+    import v2_manifest
+    baseline, old_rows = v2_manifest.load_report(baseline_path)
+    current, new_rows = v2_manifest.load_report(current_path)
+    return inventory_compare_data(baseline, old_rows, current, new_rows)
+
+
+def inventory_main(args):
+    try:
+        result = inventory_compare(args.baseline, args.current)
+        code = 0 if result["status"] == "complete" else 3
+    except (InspectionError, OSError, ValueError, TypeError, KeyError, zlib.error, EOFError, RecursionError) as exc:
+        result = {"status": "error", "error": str(exc)[:1000]}
+        code = 1
+    payload = (json.dumps(result, ensure_ascii=True, separators=(",", ":")) + "\n").encode("utf-8")
+    if len(payload) > 8192:
+        payload = b'{"status":"error","error":"summary exceeds stdout limit"}\n'
+        code = 1
+    sys.stdout.buffer.write(payload)
+    return code
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -265,7 +409,12 @@ def main(argv=None):
         command.add_argument("--output", help="Create a new UTF-8 JSON file; preferably outside the repository")
         if name == "compare":
             command.add_argument("--baseline", required=True, help="JSON snapshot created by snapshot")
+    inventory = commands.add_parser("inventory-compare")
+    inventory.add_argument("--baseline", required=True)
+    inventory.add_argument("--current", required=True)
     args = parser.parse_args(argv)
+    if args.command == "inventory-compare":
+        return inventory_main(args)
     try:
         chosen = selections(args)
         result = snapshot(args.repo, chosen) if args.command == "snapshot" else compare(args.repo, args.baseline, chosen)

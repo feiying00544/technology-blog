@@ -98,6 +98,7 @@
     "usage": [
       "从仓库根目录调用 snapshot，使用 --repo 指定实际 worktree；可用重复的 --path 或 UTF-8 JSON 路径文件限定关注范围。",
       "将快照 JSON 输出到仓库外的新文件，再用 compare 和 --baseline 比较后续状态。",
+      "inventory-compare 用 --baseline 与 --current 比较已生成的 V2 storage inventory 报告；它不代替 Git snapshot/compare，也不判断缺失是否已归档。",
       "阅读 JSON 的 status、unmatched_selections、files 和 staging_review_required；complete 不代表改动已获授权。"
     ],
     "examples": [
@@ -540,35 +541,76 @@
     "title": "存储范围与归档候选审查",
     "category": "工具管理",
     "summary": "按完整 root-relative 清单核对本地文件元数据、版本关系与引用，仅报告人工复核候选和阻断项。",
-    "keywords": ["存储审查", "归档候选", "版本", "显式引用", "SHA-256", "清单完整性"],
+    "keywords": [
+      "存储审查",
+      "归档候选",
+      "版本",
+      "显式引用",
+      "SHA-256",
+      "清单完整性"
+    ],
     "usage": [
       "指定受控素材子目录和 UTF-8 JSON manifest；complete:true 须由维护者确认清单列出根目录内全部普通文件和已知引用。",
+      "V2 多根元数据清点从 --v2 scan 入口使用；按每个源卷提供一个已存在空报告目录，partial 续扫时重验旧前缀并为所有卷提供旧报告。",
       "可提供只含 root-relative protect/exclude 数组的 UTF-8 policy；只在确有需要时重复指定 --hash-scope REL，默认不读取文件内容计算哈希。",
       "查看 status、candidate_blockers、manifest_issues、policy_issues、review_candidates 和扫描文件清单；有阻断项时不使用候选结果。",
-      "审批前用相同 ROOT、manifest、policy、hash-scope 和 --verify 重算；之后仍需独立核对引用、保留版本、keeper、恢复流程与精确归档计划。"
+      "审批前用相同 ROOT、manifest、policy、hash-scope 和 --verify 重算；之后仍需独立核对引用、保留版本、keeper、恢复流程与精确归档计划。",
+      "V2 classify：先有已验证的 V2 manifest；可用重复 --profile ROOT_ID=PROFILE 绑定来源，允许 go-tool、mini-game、codex、chatgpt、generic，未显式映射的来源使用 generic。可选 --repo ROOT_ID=ABSOLUTE_PATH 绑定 Git worktree，并重复 --protect ROOT_ID=RELATIVE_PATH 保护路径。",
+      "分类摘要 status 为 complete 或 partial；源扫描不完整、未采集项、changes 或显式 --repo 无法核实时为 partial 且退出码 2。未传 --repo 时 git_state 为 unverified。分类只用于人工审查，不构成操作授权。"
     ],
     "examples": [
       {
         "label": "只读审查已清点的素材子目录",
         "text": "$root = '<selected-asset-subdirectory>'\n$manifest = '<existing-manifest-outside-root.json>'\n$reports = '<existing-local-report-directory-outside-root>'\n$tag = [guid]::NewGuid().ToString('N')\n$report = Join-Path $reports \"storage-review-$tag.json\"\npython -B AI\\Codex\\tools\\storage_inspector.py $root --manifest $manifest --output $report"
+      },
+      {
+        "label": "按项目 profile 只读分类已验证清单",
+        "text": "$tool = 'AI\\Codex\\tools\\storage_inspector.py'\n$manifest = '<verified-v2-manifest.json>'\npython -B $tool --v2 classify --manifest $manifest --profile 'root-1=go-tool' --repo 'root-1=<absolute-go-tool-worktree>' --protect 'root-1=data/calendar'"
       }
     ],
     "notes": [
+      "V2 scan 与 verify 通过此主入口的 --v2 子命令使用；storage_inventory_v2.py 和 v2_manifest.py 是同目录内部模块，不是独立 CLI。",
       "退出码 0 表示扫描完整且无清单或 policy 问题，1 表示发现问题，2 表示输入无效或扫描不完整，4 表示 --verify 的核心报告与重算结果不匹配。无 manifest 时可完成元数据扫描，但不会产生候选。",
       "候选仅用于人工复核：要求 complete:true、显式 superseded 和 original:false、同 asset_id 唯一的不同 version official、无 manifest 入链且不是硬链接。original 未声明只排除该行；冲突、跳过、错误、未列文件或 policy 冲突会全局阻断候选。",
       "policy 的 protect/exclude 路径会跳过相应路径；任何跳过都会使覆盖不完整并阻断所有候选。哈希范围不得与 policy 重叠。报告只测逻辑大小，不代表实际分配或可回收空间。",
       "只读取元数据，除显式 --hash-scope 范围外不读取扫描树文件内容；不移动、删除或覆盖。--verify 比较完整报告及文件身份/大小/mtime，但未选 hash-scope 时不证明文件内容未变；也不保证抵御同用户恶意并发替换。它不是密码学签名或移动授权。",
-      "报告含本机路径和元数据；--output 必须新建且位于根目录外，同时也向 stdout 输出 JSON。manifest 与 policy 可在根内并标为 control_file。工具依赖同目录的 asset_inspector.py 解析共享清单。"
+      "报告含本机路径和元数据；--output 必须新建且位于根目录外，同时也向 stdout 输出 JSON。manifest 与 policy 可在根内并标为 control_file。工具依赖同目录的 asset_inspector.py 解析共享清单。",
+      "classify --output 可选，须为绝对、未占用的 .jsonl.gz 文件；与 manifest 报告树及全部来源树分离，并与所有来源位于同一卷。工具以独占方式新建文件，失败时不会清理部分输出。"
     ],
     "params": [
-      {"name": "ROOT", "description": "明确选择的本地目录；必须是普通目录而非链接、UNC 或映射网络位置。"},
-      {"name": "--manifest FILE", "description": "共用资产清单；必须使用 root-relative path，并声明 complete:true 才能产生候选。"},
-      {"name": "--policy FILE", "description": "可选 UTF-8 JSON，仅接受 protect 与 exclude 路径数组；路径相对 ROOT。"},
-      {"name": "--hash-scope REL", "description": "可重复；仅对指定 root-relative 子范围读取文件并计算 SHA-256。"},
-      {"name": "--verify REPORT", "description": "可选；与当前重算结果严格比较先前报告核心内容，报告须在 ROOT 外。"},
-      {"name": "--output NEW.json", "description": "可选；ROOT 外独占新建 UTF-8 JSON 报告，同时仍输出到 stdout。"}
+      {
+        "name": "ROOT",
+        "description": "明确选择的本地目录；必须是普通目录而非链接、UNC 或映射网络位置。"
+      },
+      {
+        "name": "--manifest FILE",
+        "description": "共用资产清单；必须使用 root-relative path，并声明 complete:true 才能产生候选。"
+      },
+      {
+        "name": "--policy FILE",
+        "description": "可选 UTF-8 JSON，仅接受 protect 与 exclude 路径数组；路径相对 ROOT。"
+      },
+      {
+        "name": "--hash-scope REL",
+        "description": "可重复；仅对指定 root-relative 子范围读取文件并计算 SHA-256。"
+      },
+      {
+        "name": "--verify REPORT",
+        "description": "可选；与当前重算结果严格比较先前报告核心内容，报告须在 ROOT 外。"
+      },
+      {
+        "name": "--output NEW.json",
+        "description": "可选；ROOT 外独占新建 UTF-8 JSON 报告，同时仍输出到 stdout。"
+      }
     ],
-    "related": ["storage-audit-and-archive", "asset-workflow", "asset_inspector.py"]
+    "related": [
+      "storage-audit-and-archive",
+      "asset-workflow",
+      "asset_inspector.py",
+      "storage_classification.py",
+      "storage_profiles.py",
+      "storage_git_guard.py"
+    ]
   },
   "data_diff.py": {
     "title": "键控数据差异预览",
@@ -638,6 +680,178 @@
     "related": [
       "commit",
       "scoped-commit"
+    ]
+  },
+  "storage_classification.py": {
+    "title": "V2 分类审查实现",
+    "category": "工具管理",
+    "summary": "storage_inventory_v2.py --v2 classify 的内部实现；验证清单并生成 A-E review-only 分类，非独立 CLI。",
+    "keywords": [
+      "V2",
+      "存储分类",
+      "内部模块",
+      "只读审查"
+    ],
+    "usage": [
+      "由 storage_inspector.py --v2 classify 内部调用；不是独立命令入口。",
+      "分类结果用于人工审查，不授权移动、归档、覆盖或删除。"
+    ],
+    "notes": [
+      "保持与 storage_inspector.py、storage_inventory_v2.py、v2_manifest.py 同目录。"
+    ],
+    "related": [
+      "storage_inspector.py"
+    ]
+  },
+  "storage_git_guard.py": {
+    "title": "V2 Git 与保护边界",
+    "category": "工具管理",
+    "summary": "分类器使用的内部 Git/显式保护检查模块；未核实或不确定路径按保守保护处理。",
+    "keywords": [
+      "V2",
+      "存储分类",
+      "内部模块",
+      "只读审查"
+    ],
+    "usage": [
+      "由 storage_inspector.py --v2 classify 内部调用；不是独立命令入口。",
+      "分类结果用于人工审查，不授权移动、归档、覆盖或删除。"
+    ],
+    "notes": [
+      "保持与 storage_inspector.py、storage_inventory_v2.py、v2_manifest.py 同目录。"
+    ],
+    "related": [
+      "storage_inspector.py"
+    ]
+  },
+  "storage_inventory_v2.py": {
+    "title": "V2 清点实现模块",
+    "category": "工具管理",
+    "summary": "storage_inspector.py --v2 scan 的内部实现模块，不作为独立命令调用。",
+    "keywords": [
+      "内部模块",
+      "V2",
+      "断点续扫",
+      "元数据清点"
+    ],
+    "usage": [
+      "通过 storage_inspector.py --v2 scan 使用；不要单独导入、运行或部署此实现模块。",
+      "查看 storage-audit-and-archive 的 V2 storage review 说明，按来源卷准备独立报告目录并审阅 partial/complete 状态。"
+    ],
+    "notes": [
+      "这是 CLI 内部模块，命令入口、参数和只读合同由 storage_inspector.py 提供。"
+    ],
+    "related": [
+      "storage_inspector.py",
+      "storage-audit-and-archive"
+    ]
+  },
+  "storage_profiles.py": {
+    "title": "V2 profile 分类规则",
+    "category": "工具管理",
+    "summary": "按显式 profile 对已验证清单行分类的内部模块；不访问文件系统。",
+    "keywords": [
+      "V2",
+      "存储分类",
+      "内部模块",
+      "只读审查"
+    ],
+    "usage": [
+      "由 storage_inspector.py --v2 classify 内部调用；不是独立命令入口。",
+      "分类结果用于人工审查，不授权移动、归档、覆盖或删除。"
+    ],
+    "notes": [
+      "保持与 storage_inspector.py、storage_inventory_v2.py、v2_manifest.py 同目录。"
+    ],
+    "related": [
+      "storage_inspector.py"
+    ]
+  },
+  "storage_receipt_review.py": {
+    "title": "历史归档回执核对",
+    "category": "工具管理",
+    "summary": "只读校验显式提供的历史 manifest-members、receipt 与 verification 记录的一致性，不访问端点或授权归档。",
+    "keywords": [
+      "归档回执",
+      "历史证据",
+      "只读核对",
+      "恢复映射"
+    ],
+    "usage": [
+      "先确认输入是明确选定的本地普通文件，并独立取得原始 manifest-members 文件的 SHA-256；.gz 摘要针对压缩原始字节。",
+      "sequence 格式提供 members、digest、恰好一个 receipt 或初始中断/指定修复/续跑三份 receipt，并提供 verification index；chunk 格式只提供一个 receipt 与词法绝对 source root，工具不会打开该 root。",
+      "每个文件上限 512 MiB，gzip 展开上限也是 512 MiB；输入须无 symlink/junction 祖先且 st_nlink 为 1。",
+      "consistent 仅表示输入历史记录符合对应校验，不重扫端点、不证明当前文件或 ACL、不表示审批，也不授权操作。"
+    ],
+    "examples": [
+      {
+        "label": "核对历史 sequence receipt",
+        "text": "python -B AI\\Codex\\tools\\storage_receipt_review.py --format sequence --members '<members.csv.gz>' --manifest-sha256 '<original-members-sha256>' --receipt '<receipt.jsonl>' --verification '<verification.json>'"
+      },
+      {
+        "label": "核对单份 chunk receipt",
+        "text": "python -B AI\\Codex\\tools\\storage_receipt_review.py --format chunk --members '<members.csv>' --manifest-sha256 '<original-members-sha256>' --receipt '<receipt.jsonl>' --source-root 'D:\\selected-source'"
+      }
+    ],
+    "params": [
+      {
+        "name": "--format",
+        "description": "必填 sequence 或 chunk；两类格式的参数不可混用。"
+      },
+      {
+        "name": "--members",
+        "description": "显式提供的 CSV 映射文件；支持 .gz，最大 512 MiB。"
+      },
+      {
+        "name": "--manifest-sha256",
+        "description": "独立提供的原始 members 文件 SHA-256，必须与输入字节匹配。"
+      },
+      {
+        "name": "--receipt",
+        "description": "必填；sequence 只允许一份或三份，chunk 只允许一份。文件最大 512 MiB。"
+      },
+      {
+        "name": "--verification",
+        "description": "sequence 必填的 verification index；可选 --verification-sha256 独立锚定。"
+      },
+      {
+        "name": "--source-root",
+        "description": "chunk 必填的词法绝对路径，仅用于核对映射，不会打开。"
+      },
+      {
+        "name": "--receipt-sha256",
+        "description": "chunk 可选的独立 receipt 摘要。"
+      }
+    ],
+    "notes": [
+      "工具只读取显式输入文件；拒绝 UNC 输入、symlink/junction 祖先、硬链接、非普通文件、超限输入及读取期间变化。",
+      "输出为紧凑 JSON；consistent 不代表端点复核、批准或可恢复性，authorization 始终为 none。任何未闭合意图、映射不完整或证据不一致均阻断完成结论。"
+    ],
+    "related": [
+      "storage-audit-and-archive",
+      "storage-audit-and-archive"
+    ]
+  },
+  "v2_manifest.py": {
+    "title": "V2 清点报告格式模块",
+    "category": "工具管理",
+    "summary": "storage_inspector.py --v2 使用的分片报告读写与验证模块，不作为独立命令调用。",
+    "keywords": [
+      "内部模块",
+      "报告分片",
+      "摘要验证",
+      "V2"
+    ],
+    "usage": [
+      "通过 storage_inspector.py --v2 scan 和 verify 使用；不要单独运行此实现模块。",
+      "报告内 SHA-256 用于校验结构和分片完整性，不构成签名、文件内容或来源授权证明。"
+    ],
+    "notes": [
+      "这是 CLI 内部模块；报告验证与覆盖完整性是不同判断，partial 报告仍可能通过格式验证。"
+    ],
+    "related": [
+      "storage_inspector.py",
+      "storage-audit-and-archive"
     ]
   }
 }
