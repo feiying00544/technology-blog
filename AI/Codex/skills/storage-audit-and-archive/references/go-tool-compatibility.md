@@ -8,9 +8,12 @@ For the go-tool workspace, resolve the selected CLI and strategy file from the r
 
 ```powershell
 $runtimeRoot = Join-Path (Resolve-Path '.').Path 'output\skills\storage-audit-and-archive'
-$goTool = Join-Path $runtimeRoot 'bin\go-tool.exe'
+$goTool = Join-Path $runtimeRoot 'bin\1.5.0\go-tool.exe'
+$legacyGoTool = Join-Path $runtimeRoot 'bin\go-tool.exe'
 $targets = Join-Path $runtimeRoot 'assets\diskCleanerTargets.json'
 ```
+
+The reviewed workspace runtime is the independent 1.5.0 executable at `bin/1.5.0/go-tool.exe` (SHA-256 `11466868355aa16a412b9f0d6d4bfedbe19c7eba8b4993a9fc3ae43af1397ce6`). Keep the existing `bin/go-tool.exe` path as a historical runtime location; it is not a fallback or substitute for 1.5.0. Verify the selected executable hash and query both capability families before use. The strategy asset remains `assets/diskCleanerTargets.json` (SHA-256 `951d181614b9789fbf748be0b6125183fed09f294e9085aa17286be52767f79a`).
 
 Do not resolve the CLI from a client cache, Skill source directory, `PATH`, or a running service binary. If the runtime executable or strategy asset is absent, stop CLI work and continue only with supported read-only review. Do not copy or rebuild those assets during a review.
 

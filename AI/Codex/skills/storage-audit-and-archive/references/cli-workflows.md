@@ -9,8 +9,9 @@ The go-tool workspace runtime keeps `diskCleanerTargets.json` under `output/skil
 ```powershell
 $repoRoot = (Resolve-Path '.').Path
 $runtimeRoot = Join-Path $repoRoot 'output\skills\storage-audit-and-archive'
-$toolPath = Join-Path $runtimeRoot 'bin\go-tool.exe'
+$toolPath = Join-Path $runtimeRoot 'bin\1.5.0\go-tool.exe'
 $targetPath = Join-Path $runtimeRoot 'assets\diskCleanerTargets.json'
+if ((Get-FileHash -Algorithm SHA256 -LiteralPath $toolPath).Hash.ToLowerInvariant() -ne '11466868355aa16a412b9f0d6d4bfedbe19c7eba8b4993a9fc3ae43af1397ce6') { throw 'Unexpected go-tool runtime' }
 & $toolPath disk-cleaner capabilities --json
 & $toolPath disk-cleaner scan --targets $targetPath --json
 & $toolPath disk-cleaner volumes --json
@@ -33,7 +34,7 @@ The default import mode is `reconcile-only`. A read-only inventory or draft must
 ```powershell
 $repoRoot = (Resolve-Path '.').Path
 $runtimeRoot = Join-Path $repoRoot 'output\skills\storage-audit-and-archive'
-$toolPath = Join-Path $runtimeRoot 'bin\go-tool.exe'
+$toolPath = Join-Path $runtimeRoot 'bin\1.5.0\go-tool.exe'
 $stateRoot = Join-Path $repoRoot 'verify\workspace-archive'
 & $toolPath archive capabilities --json
 & $toolPath archive import --input '<reviewed.csv>' --format workspace-archive-csv-v1 --profile '<profile-id>' --batch '<batch-id>' --source-root '<source-root>' --destination-root '<destination-root>' --state-root $stateRoot --mode reconcile-only
