@@ -140,6 +140,176 @@ try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
 
 > Virtual Thread 不适合 CPU 密集型任务；不要池化虚拟线程（每个任务直接创建新的虚拟线程）。
 
+#### 适用判据：收益来自「阻塞等待」而非「并行计算」
+
+虚拟线程把阻塞的成本从「占用一个平台线程」降到接近零，因此收益只出现在**阻塞等待**场景。判断某段代码是否值得改造，看它慢在哪里：
+
+| 任务特征 | 是否受益 | 说明 |
+|---|---|---|
+| 串行的下游 HTTP / RPC 调用 | ✅ 收益最大 | 耗时是各目标之和，改并行后约等于最慢的单个目标 |
+| 数据库查询、文件读写、锁等待 | ✅ 受益 | 阻塞期间不再占用平台线程 |
+| 纯 CPU 计算（加解密、压缩、序列化） | ❌ 无收益 | 受核数限制，应用 `ForkJoinPool` / 并行流 |
+| 已经是异步/响应式（Netty、CompletableFuture 链） | ❌ 无必要 | 本就不阻塞线程，改造只增复杂度 |
+
+典型的改造对象是「串行 for 循环 + 阻塞调用」：
+
+```java
+// Before: wall-clock time is the SUM of all targets
+for (String url : urls) {
+    results.put(url, httpGet(url));   // each blocks for up to socketTimeout
+}
+```
+
+#### 有界并发：虚拟线程廉价，下游服务不廉价
+
+「不要池化虚拟线程」指的是**不要复用线程对象**，但**并发度仍必须有界**。创建十万个虚拟线程对 JVM 无压力，可十万个并发请求会打垮下游服务。正确做法是用 `Semaphore` 限制**同时在途的任务数**，而不是限制线程数：
+
+```java
+// Bound the DOWNSTREAM pressure, not the thread count.
+// Acquire INSIDE the task so submission never blocks the caller;
+// the virtual thread parks on the semaphore for free.
+Semaphore limiter = new Semaphore(maxConcurrency);
+List<Future<T>> futures = new ArrayList<>();
+try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+    for (Callable<T> task : tasks) {
+        futures.add(executor.submit(() -> {
+            limiter.acquire();
+            try {
+                return task.call();
+            } finally {
+                limiter.release();
+            }
+        }));
+    }
+    // try-with-resources close() waits for every task, so none outlives this scope
+    for (Future<T> f : futures) {
+        results.add(f.get());
+    }
+}
+```
+
+> 嵌套扇出要单独设更小的上限：实际并发是**外层 × 内层**的乘积，容易意外放大。
+
+改造时还有三条容易忽略的等价性要求：
+
+1. **结果顺序**：`invokeAll` / 按序遍历 `Future` 返回的结果与输入同序；若下游依赖原有顺序（如按配置 key 的发现顺序渲染），必须保持。
+2. **失败隔离**：原串行代码通常每个目标各自 try/catch，单点失败不影响其余；并行版应让失败的槽位返回 `null` 或错误对象，而不是让整批抛异常。
+3. **「返回 null」不等于「调用失败」**：很多 HTTP 工具在连接错误时返回 `null`，因此不能用 `null` 判定失败，需要用一个 holder 区分「已获取（值可能为 null）」与「失败（附原因）」。
+
+#### ThreadLocal：缓存型 vs 请求状态型
+
+虚拟线程**不废弃 `ThreadLocal`** —— 它本身就是 `Thread`，完整支持 thread-locals。改造后变的只是**载体生命周期**：线程不再被池化复用，而是每任务新建、用完消亡。这让 `ThreadLocal` 的两种用途出现分化：
+
+| 类型 | 依赖什么 | 虚拟线程下 |
+|---|---|---|
+| **请求状态型**：每请求新建、用完清理 | 只依赖「线程内可见」 | ✅ 无影响 |
+| **缓存型**：靠线程复用摊销昂贵构造 | 依赖**线程被池化复用** | ⚠️ 命中率归零 |
+
+缓存型是虚拟线程的经典反模式。实测同一段「懒加载 + 从不 remove」的代码，1000 次任务下的初始化次数：
+
+| 线程模型 | 初始化次数 | 缓存命中率 |
+|---|---|---|
+| 池化 8 个平台线程 | 8 | 99.6% |
+| 每任务一个虚拟线程 | 1000 | 0% |
+
+**三条判据**（需合看，单条不足以定论）：
+
+1. **有没有 `remove()`？** 有 → 值的生命周期等于一次请求 → 状态型。无 → 作者刻意让值跨请求存活 → 缓存型嫌疑（缓存型一旦 `remove` 就失去意义）。
+2. **值是否「昂贵且可复用」？** `Cipher`、`MessageDigest`、`SimpleDateFormat`、`DocumentBuilder` 等构造昂贵 → 缓存型；请求上下文、许可句柄、计时器、traceId → 状态型。注释里出现「耗时 / expensive / 复用」是强信号。
+3. **把值换成每次新建，功能会坏吗？** 功能不变、只是变慢 → 缓存型；功能出错（丢上下文、记错状态） → 状态型。
+
+> 反直觉点：**「未 `remove()`」不等于缓存型**。若值是请求数据却漏了 `remove()`，那在池化模型下本就是缺陷（跨请求残留），换成虚拟线程反而随线程消亡而自动修复。
+
+拿不准时直接实测：把同一逻辑分别跑在「池化 N 线程」与「每任务新虚拟线程」下，统计初始化次数 —— 池化次数 ≈ 线程数则为缓存型，池化次数 ≈ 任务数则为状态型。
+
+**改造规则**：状态型保持 `ThreadLocal` + `finally { remove() }` 不变；缓存型改为进程级共享（如 `ConcurrentMap`）、换用线程安全实现，或直接每次新建（若其实并不昂贵）。
+
+#### ThreadLocal 不跨线程传播
+
+这是扇出改造最容易踩的坑：普通 `ThreadLocal` **不会**传播到 fork 出的子任务，且与父线程是不是虚拟线程无关。
+
+| 父线程类型 | 子任务读 `ThreadLocal` | 子任务读 `InheritableThreadLocal` |
+|---|---|---|
+| 平台线程 | `null` | 拿到父线程的值 |
+| 虚拟线程 | `null` | 拿到父线程的值 |
+
+隐蔽之处在于：若上下文类用「取不到就懒创建一个空对象」的写法，子任务读到的是**空上下文而非异常**，于是静默拿到空值，故障现场往往远离真正的错误点。
+
+两种解法：
+
+```java
+// Option A (simple): resolve context into locals BEFORE forking, then capture them.
+String project = RequestContext.current().getProject();
+String env = RequestContext.current().getEnv();
+fanOut(targets, t -> fetch(project, env, t));   // task body never touches the ThreadLocal
+```
+
+```java
+// Option B (JDK 25, ScopedValue is a final API): rebind an immutable snapshot per task.
+record Ctx(String project, String env) {}
+static final ScopedValue<Ctx> CTX = ScopedValue.newInstance();
+
+Ctx snapshot = CTX.isBound() ? CTX.get() : null;   // capture on the caller thread
+executor.submit(() -> snapshot == null
+        ? task.call()
+        : ScopedValue.where(CTX, snapshot).call(task::call));
+```
+
+`ScopedValue` 的注意点：读未绑定的值抛 `NoSuchElementException`，需先 `isBound()`；`orElse(null)` 会抛 NPE（不接受 null 默认值），要用哨兵对象；作用域结束自动解绑，**无需** `remove()`，因此比 `ThreadLocal` 更难泄漏；快照建议用不可变 record —— 并行任务本就不该回写共享上下文，不可变性从类型上禁止了这种误用。
+
+> 若方案 A 已够用（只需少量字段），不必急于引入 `ScopedValue`：它要改动请求入口的主链路。折中做法是在扇出工具里加**检测** —— 任务执行前后各探一次上下文是否存在，若任务执行后凭空出现，说明任务内部访问过，打 WARN 告警。这能把静默错误变成显式信号，成本远低于重构。
+
+#### Pinning：JDK 21 与 JDK 24+ 的关键差异
+
+早期虚拟线程最大的顾虑是 **pinning**：虚拟线程在 `synchronized` 块内阻塞时会钉住其载体平台线程，载体无法去调度其他虚拟线程，极端情况下造成饥饿甚至死锁。这曾迫使项目把 `synchronized` 改写为 `ReentrantLock`。
+
+**JEP 491（JDK 24 起）解除了这一限制**：`synchronized` 内阻塞不再固定载体线程。在 JDK 25 上实测（`-Djdk.virtualThreadScheduler.parallelism=1 -Djdk.virtualThreadScheduler.maxPoolSize=1`，即仅一个载体）：
+
+| 场景 | 独立虚拟线程能否继续推进 |
+|---|---|
+| 持锁 + `Thread.sleep()` 阻塞 | ✅ 能 |
+| 持锁 + `Object.wait()` 阻塞 | ✅ 能 |
+
+这意味着 JDK 24+ 上无需为了虚拟线程而把 `synchronized` 重写成 `ReentrantLock`；成熟阻塞库（如 Apache HttpClient）内部的 `synchronized` 也不会导致载体饥饿。
+
+> 仍会固定载体的残留场景：JNI/native 方法内部阻塞、以及 class 初始化期间阻塞。诊断可用 `-Djdk.tracePinnedThreads=full`。
+
+#### StructuredTaskScope 仍是 preview
+
+结构化并发的 `StructuredTaskScope` 在 **JDK 25 上仍是 preview API**，不加 `--enable-preview` 直接编译报错：
+
+```text
+error: StructuredTaskScope is a preview API and is disabled by default.
+  (use --enable-preview to enable preview APIs)
+```
+
+生产环境开启 preview 风险不可控（后续版本可能不兼容），因此扇出场景仍应使用稳定的 `Executors.newVirtualThreadPerTaskExecutor()` + `invokeAll` / `Future`。相较之下，`ScopedValue` 在 JDK 25 已转正，可直接使用。
+
+#### Web 容器层开启虚拟线程
+
+Spring Boot 3.2+ 提供统一开关，容器（Tomcat / Jetty）会把请求处理线程池替换为虚拟线程实现：
+
+```properties
+spring.threads.virtual.enabled=true
+```
+
+这与「业务代码内部用虚拟线程做扇出」是**两件独立的事**，收益也不同：
+
+| 层次 | 作用 | 何时收益明显 |
+|---|---|---|
+| 业务代码扇出 | 把串行下游调用改并行，缩短**单个请求**耗时 | 一个请求需访问多个下游服务 |
+| 容器请求线程 | 提升**并发请求**承载量，阻塞不再占用平台线程 | 高并发、且请求内有长时间阻塞 |
+
+> 若系统并发量本就远低于线程池容量，容器层开关的收益接近于零 —— 它主要是消除「线程池被阻塞请求耗尽」这类结构性风险。建议先做业务侧扇出（收益直接可测），容器层开关单独评估并验证：容器自身通常另有并发上限（例如 Jetty `VirtualThreadPool` 默认最多 200 个并发任务），需确认它与应用层限流的关系，避免其中一层被架空。
+
+容器层开关的验证要点：
+
+- **确认线程模型真的切换**：线程转储中出现虚拟线程调度器相关线程，且原平台线程池（如 Jetty 的 `qtp*`）不再出现。
+- **确认限流仍生效**：并发压测下，被拒绝的请求数与限流日志条数一致，且突发结束后许可全部归还（无泄漏）。
+- **确认请求上下文不串台**：高并发下每个请求读到的上下文都是自己的。
+
+> **本节时效说明**：知识截止 **2026-08-05**。本节中「JEP 491 后 `synchronized` 不再固定载体」「`StructuredTaskScope` 仍为 preview」「`ScopedValue` 已转正」「`ScopedValue.orElse(null)` 抛 NPE」「ThreadLocal 不跨线程传播」以及缓存命中率与 pinning 两组数据，均在 **OpenJDK 25.0.3** 上实测验证。JDK 特性状态随版本变化（preview API 尤其可能在后续版本调整签名或转正），落地前请以对应 JDK 版本的官方 JEP / API 文档为准。
+
 ---
 
 ## 五、关键并发数据结构

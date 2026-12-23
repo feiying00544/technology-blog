@@ -47,7 +47,7 @@ AI Toolbox 离线页：[AI Toolbox Offline Catalog](AI/index.html) 是生成的�
 
 | Title | Description |
 |-------|-------------|
-| [Git Common Commands](Git/git-common-commands.md) | Repo init, multiple remotes, branch ops, resolving pull conflicts, and untracking files |
+| [Git Common Commands](Git/git-common-commands.md) | Repo init, multiple remotes, branch ops and upstream pitfalls, branch diffing (`..` vs `...`), inspecting history without checkout, trial merges via merge-tree/worktree, and resolving pull / checkout conflicts |
 | [GitLab Docker Deployment](Git/gitlab-docker-deployment.md) | Deploy GitLab CE using Docker and Docker Compose |
 | [GitLab Backup, Upgrade and Migration](Git/gitlab-backup-upgrade-migration.md) | Back up, migrate across servers, and upgrade GitLab (Docker-first), with admin commands |
 | [GitLab Runner and CI/CD](Git/gitlab-runner-cicd.md) | Deploy GitLab Runner via Docker, register it, tune config.toml, and define .gitlab-ci.yml |
@@ -74,7 +74,7 @@ AI Toolbox 离线页：[AI Toolbox Offline Catalog](AI/index.html) 是生成的�
 | [JDK Multi-Version Switch on Windows](Java/jdk-multi-version-switch.md) | Install and switch between multiple JDK versions using batch scripts |
 | [Java Build Tools and Environment Setup](Java/java-build-tools-and-environment.md) | Linux/macOS JDK environment, Maven installation, and Gradle project build configuration |
 | [JVM Internals and GC Tuning](Java/jvm-internals-and-gc-tuning.md) | JVM memory model, class loading, GC algorithms (G1/ZGC), tuning parameters, NMT, VisualVM diagnostics |
-| [Java Concurrency and Network Programming](Java/java-concurrency-and-network.md) | Synchronized/AQS/ThreadPool, BIO/NIO, TCP/UDP, HTTPS, Netty, HttpClient |
+| [Java Concurrency and Network Programming](Java/java-concurrency-and-network.md) | Synchronized/AQS/ThreadPool, Virtual Threads (bounded fan-out, ThreadLocal pitfalls, pinning), BIO/NIO, TCP/UDP, HTTPS, Netty, HttpClient |
 | [Jetty Deployment and Configuration](Java/jetty-deployment-and-configuration.md) | Jetty 12 architecture, thread model, standalone deployment, multi-instance and TLS setup |
 | [Algorithms and Data Structures](Java/algorithms-and-data-structures.md) | Sorting algorithms, Red-Black/AVL trees, and bit manipulation tricks |
 
