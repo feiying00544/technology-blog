@@ -23,14 +23,14 @@ class CatalogTests(unittest.TestCase):
         self.tool = self.root / "AI" / "tools" / "build_catalog.py"
         self.tool.parent.mkdir(parents=True)
         shutil.copyfile(SCRIPT, self.tool)
+        shutil.copyfile(SCRIPT.with_name("skill_manager.py"), self.tool.with_name("skill_manager.py"))
         self.write("AI/catalog/template.html", "<!doctype html>\n<!-- TOOLBOX_STYLE -->\n<!-- TOOLBOX_DATA -->\n<!-- TOOLBOX_SCRIPT -->\n")
         self.write("AI/catalog/style.css", "body { color: black; }\n")
         self.write("AI/catalog/app.js", "console.log('offline');\n")
         self.metadata("skills", {"sample": {"title": "示例工具", "category": "协作与交付", "summary": "安全描述", "related": ["helper.py"]}})
         self.metadata("tools", {})
-        self.write("AI/Codex/skills/sample/SKILL.md", "---\nname: sample\ndescription: Shared description\n---\nSource.\n")
-        self.write("AI/ClaudeCode/skills/sample/SKILL.md", "---\nname: sample\ndescription: Shared description\n---\nSource.\n")
-        self.write("AI/Codex/tools/helper.py", '"""Small helper."""\n')
+        self.write("AI/skills/sample/SKILL.md", "---\nname: sample\ndescription: Shared description\n---\nSource.\n")
+        self.write("AI/tools/helper.py", '"""Small helper."""\n')
 
     def write(self, relative, text):
         path = self.root / relative
@@ -39,6 +39,11 @@ class CatalogTests(unittest.TestCase):
         return path
 
     def metadata(self, kind, value):
+        if kind == "skills":
+            for item in value.values():
+                if isinstance(item, dict):
+                    item.setdefault("clients", ["codex", "claude"])
+                    item.setdefault("scope", "user")
         self.write(f"AI/catalog/{kind}.json", json.dumps(value, ensure_ascii=False))
 
     def cli(self, *args):
@@ -55,18 +60,44 @@ class CatalogTests(unittest.TestCase):
         _, data = self.payload()
         skills = [x for x in data["items"] if x["kind"] == "skill"]
         self.assertEqual(len(skills), 1)
-        self.assertEqual({x["client"] for x in skills[0]["sources"]}, {"Codex", "ClaudeCode"})
+        self.assertEqual(len(skills[0]["sources"]), 1)
+        self.assertEqual(skills[0]["sources"][0]["clients"], ["Codex", "ClaudeCode"])
+        self.assertEqual(skills[0]["sources"][0]["href"], "skills/sample/SKILL.md")
         self.assertEqual(skills[0]["related"], ["tool:helper.py"])
-        self.write("AI/Codex/skills/sample/SKILL.md", "---\nname: sample\ndescription: New variant\n---\n")
+        self.write("AI/skills/sample/SKILL.md", "---\nname: sample\ndescription: New variant\n---\n")
         self.assertEqual(self.cli("--check").returncode, 1)
         self.assertEqual(self.cli().returncode, 0)
         _, data = self.payload()
-        self.assertEqual(len([x for x in data["items"] if x["kind"] == "skill"]), 2)
-        (self.root / "AI/Codex/tools/helper.py").unlink()
+        skills = [x for x in data["items"] if x["kind"] == "skill"]
+        self.assertEqual(len(skills), 1)
+        self.assertEqual(skills[0]["source_description"], "New variant")
+        (self.root / "AI/tools/helper.py").unlink()
         self.assertEqual(self.cli().returncode, 0)
         _, data = self.payload()
         self.assertFalse(any(x["name"] == "helper.py" for x in data["items"]))
         self.assertTrue(all(not x["related"] for x in data["items"]))
+
+    def test_hook_clients_can_only_narrow_skill_clients(self):
+        self.write("AI/skills/sample/hooks/validator.py", '"""Validate a message."""\n')
+        meta = {"title": "Hook", "category": "协作与交付", "summary": "Check", "clients": ["claude"]}
+        self.metadata("tools", {"validator.py": meta})
+        self.assertEqual(self.cli().returncode, 0)
+        hook = next(item for item in self.payload()[1]["items"] if item["id"] == "tool:validator.py")
+        self.assertEqual(hook["sources"][0]["clients"], ["ClaudeCode"])
+        self.metadata("skills", {"sample": {**meta, "clients": ["codex"]}})
+        self.assertNotEqual(self.cli().returncode, 0)
+        self.metadata("tools", {"validator.py": {**meta, "clients": ["unknown"]}})
+        self.assertNotEqual(self.cli().returncode, 0)
+
+    def test_client_scope_and_missing_configuration(self):
+        self.metadata("skills", {"sample": {"title": "Sample", "category": "协作与交付", "summary": "Example",
+                                             "clients": ["claude"]}})
+        self.assertEqual(self.cli().returncode, 0)
+        _, data = self.payload()
+        skill = next(x for x in data["items"] if x["kind"] == "skill")
+        self.assertEqual(skill["sources"][0]["clients"], ["ClaudeCode"])
+        self.metadata("skills", {})
+        self.assertEqual(self.cli().returncode, 2)
 
     def test_metadata_errors_preserve_page_and_check_never_writes(self):
         self.assertEqual(self.cli().returncode, 0)
@@ -95,7 +126,7 @@ class CatalogTests(unittest.TestCase):
                 path.write_bytes(content.replace(b"\n", b"\r\n"))
         self.assertEqual(self.cli("--check").returncode, 0)
         self.assertEqual((self.root / "AI/index.html").read_bytes(), page)
-        with (self.root / "AI/Codex/tools/helper.py").open("a", encoding="utf-8") as stream:
+        with (self.root / "AI/tools/helper.py").open("a", encoding="utf-8") as stream:
             stream.write("# source changed\n")
         self.assertEqual(self.cli("--check").returncode, 1)
         self.assertEqual((self.root / "AI/index.html").read_bytes(), page)
@@ -105,7 +136,7 @@ class CatalogTests(unittest.TestCase):
     def test_skill_reference_document_changes_are_detected(self):
         self.assertEqual(self.cli().returncode, 0)
         page = (self.root / "AI/index.html").read_bytes()
-        self.write("AI/Codex/skills/sample/references/guide.md", "An updated guide.\n")
+        self.write("AI/skills/sample/references/guide.md", "An updated guide.\n")
         self.assertEqual(self.cli("--check").returncode, 1)
         self.assertEqual((self.root / "AI/index.html").read_bytes(), page)
         self.assertEqual(self.cli().returncode, 0)
@@ -121,7 +152,7 @@ class CatalogTests(unittest.TestCase):
                 time.sleep(.05)
             self.assertTrue(page.exists())
             previous = page.read_bytes()
-            self.write("AI/Codex/tools/new-tool.py", '"""A new tool."""\n')
+            self.write("AI/tools/new-tool.py", '"""A new tool."""\n')
             deadline = time.monotonic() + 8
             while time.monotonic() < deadline and page.read_bytes() == previous:
                 time.sleep(.1)
@@ -131,9 +162,11 @@ class CatalogTests(unittest.TestCase):
             process.wait(timeout=5)
 
     def test_same_client_tool_variants_have_distinct_stable_ids(self):
-        self.write("AI/Codex/skills/sample/scripts/shared.py", '"""One."""\n')
-        self.write("AI/Codex/skills/other/SKILL.md", "---\nname: other\ndescription: Other\n---\n")
-        second = self.write("AI/Codex/skills/other/scripts/shared.py", '"""Two."""\n')
+        self.write("AI/skills/sample/scripts/shared.py", '"""One."""\n')
+        self.write("AI/skills/other/SKILL.md", "---\nname: other\ndescription: Other\n---\n")
+        self.metadata("skills", {name: {"title": name, "category": "协作与交付", "summary": "说明"}
+                                 for name in ("sample", "other")})
+        second = self.write("AI/skills/other/scripts/shared.py", '"""Two."""\n')
         self.assertEqual(self.cli().returncode, 0)
         _, data = self.payload()
         variants = [item for item in data["items"] if item["name"] == "shared.py"]
@@ -183,7 +216,7 @@ class CatalogTests(unittest.TestCase):
         outside = self.root.parent / "outside-private-skill"
         outside.mkdir()
         (outside / "SKILL.md").write_text("---\nname: private\ndescription: private-secret-marker\n---\n", encoding="utf-8")
-        link = self.root / "AI/Codex/skills/outside"
+        link = self.root / "AI/skills/outside"
         try:
             try:
                 os.symlink(outside, link, target_is_directory=True)

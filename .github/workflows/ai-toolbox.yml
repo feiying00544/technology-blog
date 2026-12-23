@@ -6,26 +6,16 @@ on:
       - 'AI/index.html'
       - 'AI/catalog/**'
       - 'AI/tools/**'
-      - 'AI/tests/test_build_catalog.py'
-      - 'AI/Codex/skills/**'
-      - 'AI/Codex/tools/**'
-      - 'AI/ClaudeCode/skills/**'
-      - 'AI/ClaudeCode/tools/**'
-      - 'AI/Copilot/skills/**'
-      - 'AI/Copilot/tools/**'
+      - 'AI/tests/**'
+      - 'AI/skills/**'
       - '.github/workflows/ai-toolbox.yml'
   pull_request:
     paths:
       - 'AI/index.html'
       - 'AI/catalog/**'
       - 'AI/tools/**'
-      - 'AI/tests/test_build_catalog.py'
-      - 'AI/Codex/skills/**'
-      - 'AI/Codex/tools/**'
-      - 'AI/ClaudeCode/skills/**'
-      - 'AI/ClaudeCode/tools/**'
-      - 'AI/Copilot/skills/**'
-      - 'AI/Copilot/tools/**'
+      - 'AI/tests/**'
+      - 'AI/skills/**'
       - '.github/workflows/ai-toolbox.yml'
 
 permissions:
@@ -42,3 +32,11 @@ jobs:
         run: python3 -B AI/tools/build_catalog.py --check
       - name: Test catalog builder
         run: python3 -B -m unittest discover -s AI/tests -p 'test_build_catalog.py' -v
+      - name: Test skill management
+        run: python3 -B -m unittest discover -s AI/tests -p 'test_skill_manager.py' -v
+      - name: Test client discovery and commit hook offline
+        run: |
+          python3 -B -m unittest discover -s AI/tests -p 'test_skill_probe.py' -v
+          python3 -B -m unittest discover -s AI/tests -p 'test_commit_hook.py' -v
+      - name: Test catalog filters
+        run: node AI/tests/test_catalog_filters.js

@@ -5,7 +5,7 @@ import sys
 import unittest
 
 
-HOOK = Path(__file__).resolve().parents[2] / "ClaudeCode" / "skills" / "commit" / "hooks" / "validate-commit-msg.py"
+HOOK = Path(__file__).resolve().parents[1] / "skills" / "scoped-commit" / "hooks" / "validate-commit-msg.py"
 
 
 class CommitHookTests(unittest.TestCase):

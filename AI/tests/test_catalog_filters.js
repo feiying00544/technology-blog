@@ -12,6 +12,16 @@ function section(first, next) {
   assert.ok(start >= 0 && end > start, `missing ${first}`);
   return source.slice(start, end);
 }
+const aliases = source.slice(source.indexOf('  const renamed ='), source.indexOf('  function store('));
+const savedIds = vm.runInNewContext(aliases + '\nArray.from(favorites)', {
+  localStorage: {getItem: () => JSON.stringify(['skill:commit', 'skill:scoped-commit', 'skill:code-review'])}
+});
+assert.deepEqual(Array.from(savedIds), ['skill:scoped-commit', 'skill:code-review']);
+const clientsForSource = vm.runInNewContext(section('sourceNames', 'notify') + '\nsourceNames');
+assert.deepEqual(Array.from(clientsForSource({sources: [{clients: ['Codex', 'ClaudeCode']}]})),
+  ['Codex', 'ClaudeCode']);
+assert.deepEqual(Array.from(clientsForSource({sources: [{clients: ['ClaudeCode']}, {clients: ['ClaudeCode']}]})),
+  ['ClaudeCode']);
 function element(text = '') {
   return {
     textContent: text, children: [], dataset: {}, attributes: {}, disabled: false,
@@ -25,7 +35,7 @@ function element(text = '') {
 const nodes = Object.fromEntries(['primary-nav', 'category-nav', 'platform-nav', 'type-tabs', 'filter-chips', 'active-filters', 'search'].map((id) => [id, element()]));
 const items = [
   {id: 'a', category: '工具管理', kind: 'skill', sources: ['Codex'], text: '归档'},
-  {id: 'b', category: '工具管理', kind: 'skill', sources: ['Copilot'], text: '初始化'},
+  {id: 'b', category: '工具管理', kind: 'skill', sources: ['通用'], text: '初始化'},
   {id: 'c', category: '工具管理', kind: 'tool', sources: ['Codex', 'ClaudeCode'], text: '工具'},
   {id: 'd', category: '工具管理', kind: 'tool', sources: ['Codex'], text: '工具'},
   {id: 'e', category: '工具管理', kind: 'tool', sources: ['通用'], text: '工具'},
@@ -37,7 +47,7 @@ const nav = [];
 const context = {
   state, favorites, items,
   categories: ['工具管理', '设计与素材'],
-  clients: [['Codex', '#000'], ['ClaudeCode', '#000'], ['Copilot', '#000'], ['通用', '#000']],
+  clients: [['Codex', '#000'], ['ClaudeCode', '#000'], ['通用', '#000']],
   categoryStyle: {},
   sourceNames: (item) => [...new Set(item.sources)],
   searchable: (item) => item.text.toLocaleLowerCase(),
@@ -61,7 +71,7 @@ assert.equal(count('type', (x) => x.kind === 'skill'), 2);
 assert.equal(count('type', (x) => x.kind === 'tool'), 3);
 assert.equal(count('platform', (x) => x.sources.includes('Codex')), 1);
 assert.equal(count('platform', (x) => x.sources.includes('ClaudeCode')), 0);
-assert.equal(count('platform', (x) => x.sources.includes('Copilot')), 1);
+assert.equal(count('platform', (x) => x.sources.includes('通用')), 1);
 context.renderNav();
 assert.equal(nav.find((x) => x.key === 'platform:ClaudeCode').disabled, true);
 assert.equal(nav.find((x) => x.key === 'platform:Codex').count, 1);
