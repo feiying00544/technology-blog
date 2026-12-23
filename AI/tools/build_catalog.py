@@ -15,9 +15,10 @@ import time
 from urllib.parse import quote
 import webbrowser
 
+from skill_manager import CLIENTS, deployment
+
 
 ROOT = Path(__file__).resolve().parents[2]
-CLIENTS = ("Codex", "ClaudeCode", "Copilot")
 CATEGORIES = {"协作与交付", "代码与版本", "运行与验证", "设计与素材", "工具管理"}
 SCRIPT_EXTENSIONS = {".py", ".sh", ".ps1", ".cmd", ".bat", ".js", ".mjs", ".cjs", ".ts"}
 
@@ -145,30 +146,39 @@ def skill_documents(folder, root):
                 yield path
 
 
-def discover(root):
+def discover(root, metadata, tools):
     sources = []
-    for client in CLIENTS:
-        client_root = root / "AI" / client
-        skills = client_root / "skills"
-        if skills.is_dir() and within(skills, root):
-            for folder in sorted(skills.iterdir(), key=lambda p: (p.name.casefold(), p.name)):
-                skill = folder / "SKILL.md"
-                if not folder.is_dir() or not within(folder, root) or not skill.is_file() or not within(skill, root):
-                    continue
-                sources.append(("skill", folder.name, client, skill))
-                for subfolder in ("scripts", "hooks", "bin"):
-                    for script in script_files(folder / subfolder, root):
-                        sources.append(("tool", script.name, client, script))
-        folder = client_root / "tools"
-        if folder.is_dir() and within(folder, root):
-            for script in sorted(folder.glob("*.py")):
-                if script.is_file() and within(script, root):
-                    sources.append(("tool", script.name, client, script))
+    skills = root / "AI" / "skills"
+    if is_link(skills) or not within(skills, root):
+        raise CatalogError("Invalid skills root")
+    if skills.is_dir():
+        for folder in sorted(skills.iterdir(), key=lambda p: (p.name.casefold(), p.name)):
+            skill = folder / "SKILL.md"
+            if (is_link(folder) or is_link(skill) or not within(skill, root)
+                    or not folder.is_dir() or not skill.is_file()):
+                continue
+            try:
+                clients = [CLIENTS[key] for key in deployment(metadata.get(folder.name, {}))]
+            except ValueError as exc:
+                raise CatalogError(f"Invalid deployment metadata for {folder.name}") from exc
+            sources.append(("skill", folder.name, clients, skill))
+            for subfolder in ("scripts", "hooks", "bin"):
+                for script in script_files(folder / subfolder, root):
+                    declared = tools.get(script.name, {}).get("clients")
+                    labels = clients
+                    if declared is not None:
+                        try:
+                            labels = [CLIENTS[key] for key in deployment({"clients": declared, "scope": "user"})]
+                        except ValueError as exc:
+                            raise CatalogError(f"Invalid tool clients for {script.name}") from exc
+                        if not set(labels).issubset(clients):
+                            raise CatalogError(f"Tool clients exceed skill clients for {script.name}")
+                    sources.append(("tool", script.name, labels, script))
     common = root / "AI" / "tools"
     if common.is_dir() and within(common, root):
         for script in sorted(common.glob("*.py")):
             if script.is_file() and within(script, root):
-                sources.append(("tool", script.name, "通用", script))
+                sources.append(("tool", script.name, ["通用"], script))
     return sources
 
 
@@ -189,14 +199,14 @@ def build(root):
     groups = defaultdict(list)
     descriptions = {}
     flags_by_group = {}
-    sources_found = discover(root)
-    for kind, name, client, path in sources_found:
+    sources_found = discover(root, skill_meta, tool_meta)
+    for kind, name, clients, path in sources_found:
         content = read_text(path)
         relative = path.relative_to(root).as_posix()
         contents[relative] = content
         digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
         key = (kind, name, digest)
-        groups[key].append({"client": client, "path": relative,
+        groups[key].append({"clients": clients, "path": relative,
                             "href": quote(path.relative_to(root / "AI").as_posix(), safe="/")})
         if kind == "skill":
             descriptions[key] = description_from_skill(content)
@@ -215,7 +225,7 @@ def build(root):
     id_groups = defaultdict(list)
     for key, sources in groups.items():
         kind, name, _ = key
-        clients = sorted({source["client"].lower() for source in sources})
+        clients = sorted({client.lower() for source in sources for client in source["clients"]})
         suffix = ":" + "+".join(clients) if counts[(kind, name)] > 1 else ""
         id_groups[f"{kind}:{name}{suffix}"].append(key)
     for base_id, keys in id_groups.items():
@@ -228,7 +238,7 @@ def build(root):
     items = []
     for key in sorted(groups, key=lambda x: (x[0], x[1].casefold(), x[1], x[2])):
         kind, name, _ = key
-        sources = sorted(groups[key], key=lambda item: (item["client"], item["path"]))
+        sources = sorted(groups[key], key=lambda item: (item["clients"], item["path"]))
         item_id = identifiers[key]
         metadata = (skill_meta if kind == "skill" else tool_meta).get(name, {})
         description = descriptions[key]
@@ -259,7 +269,7 @@ def build(root):
     fingerprint = hashlib.sha256()
     for name, content in sorted(contents.items()):
         fingerprint.update(name.encode("utf-8") + b"\0" + content.encode("utf-8") + b"\0")
-    payload = {"schema_version": 1, "fingerprint": fingerprint.hexdigest(), "items": items}
+    payload = {"schema_version": 2, "fingerprint": fingerprint.hexdigest(), "items": items}
     data = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
     data = data.replace("&", "\\u0026").replace("<", "\\u003c").replace(">", "\\u003e").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
     html = template.replace("<!-- TOOLBOX_STYLE -->", "<style>\n" + css + "\n</style>")

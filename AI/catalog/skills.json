@@ -25,13 +25,29 @@
       }
     ],
     "notes": [
-      "不用于换脸、身份识别或从零生成角色；先确认可用图像工具，不擅自切换供应商或上传素材，未获准覆盖时保留原图。"
+      "不用于换脸、身份识别或从零生成角色；先确认可用图像工具，不擅自切换供应商或上传素材，未获准覆盖时保留原图。",
+      "文本规划、看图、图像制作与平台试片分别验收，只报告当前会话实际完成的部分。"
     ],
     "related": [
       "ai-video-character-boards",
       "save_outputs.py",
       "visual_compare.py"
-    ]
+    ],
+    "clients": [
+      "codex",
+      "claude"
+    ],
+    "scope": "user",
+    "requires": {
+      "capabilities": [
+        "image-view",
+        "reference-image-edit",
+        "file-export"
+      ],
+      "files": [
+        "scripts/save_outputs.py"
+      ]
+    }
   },
   "ai-video-character-boards": {
     "title": "AI 视频 02 · 人物双板",
@@ -62,13 +78,26 @@
       }
     ],
     "notes": [
-      "区分实拍、匹配修订和生成补全。画布尺寸不能代表照片细节，原生图格的局部比对也不能证明整板逐像素相同。"
+      "区分实拍、匹配修订和生成补全。画布尺寸不能代表照片细节，原生图格的局部比对也不能证明整板逐像素相同。",
+      "文本规划、看图、图像制作与平台试片分别验收，只报告当前会话实际完成的部分。"
     ],
     "related": [
       "ai-video-portrait-match",
       "ai-video-storyboard",
       "visual_compare.py"
-    ]
+    ],
+    "clients": [
+      "codex",
+      "claude"
+    ],
+    "scope": "user",
+    "requires": {
+      "capabilities": [
+        "image-view",
+        "image-composition",
+        "file-export"
+      ]
+    }
   },
   "ai-video-storyboard": {
     "title": "AI 视频 03 · 分镜与首帧",
@@ -100,19 +129,41 @@
       }
     ],
     "notes": [
-      "只校对时不改原稿、不生成图片。分段稿只读校验可省略 --output，缺失引用据实列出。平台限制、实际尾帧与动态试片分别核实。"
+      "只校对时不改原稿、不生成图片。分段稿只读校验可省略 --output，缺失引用据实列出。平台限制、实际尾帧与动态试片分别核实。",
+      "文本规划、看图、图像制作与平台试片分别验收，只报告当前会话实际完成的部分。"
     ],
     "related": [
       "ai-video-character-boards",
       "build_storyboard.py",
       "visual_compare.py"
-    ]
+    ],
+    "clients": [
+      "codex",
+      "claude"
+    ],
+    "scope": "user",
+    "requires": {
+      "capabilities": [
+        "first-frame-edit",
+        "platform-preview"
+      ],
+      "files": [
+        "scripts/build_storyboard.py"
+      ]
+    }
   },
   "code-review": {
     "title": "代码评审",
     "category": "代码与版本",
     "summary": "评审指定的 Git 提交、分支差异、本地改动、PR/MR 或 Perforce CL，按严重度列出有证据的问题。",
-    "keywords": ["代码评审", "Git", "PR", "Perforce", "安全", "兼容性"],
+    "keywords": [
+      "代码评审",
+      "Git",
+      "PR",
+      "Perforce",
+      "安全",
+      "兼容性"
+    ],
     "usage": [
       "确定目标版本或本地差异范围，读取适用的项目规则，确认差异覆盖范围。",
       "检查差异、相关调用和配置，按通用清单及适用的项目规则寻找有证据的问题。",
@@ -125,36 +176,38 @@
       }
     ],
     "notes": [
-      "Claude Code 与 Copilot 有同名来源；按客户端入口使用对应副本。EA JASS/Swarm 检查只在项目规则明确适用时执行，默认不运行构建或测试。"
+      "Codex 和 Claude Code 共用同一份评审规则。EA JASS/Swarm 检查只在项目规则明确适用时执行，默认不运行构建或测试。",
+      "按目标选择只读集成、本地 Git 或用户提供的补丁，单个平台 CLI 缺失不阻断其他路径。"
     ],
-    "related": ["delivery-verification", "scoped-commit"]
-  },
-  "commit": {
-    "title": "Claude Code 提交助手",
-    "category": "代码与版本",
-    "summary": "读取 CLAUDE.md 提交约定，检查拟提交范围并在确认后提交，同时保留已有暂存内容。",
-    "keywords": ["提交", "commit message", "暂存", "CLAUDE.md", "hook"],
-    "usage": [
-      "阅读 CLAUDE.md 和显式导入的提交约定，分开检查暂存、未暂存与未跟踪文件。只拟稿时不暂存。",
-      "展示纳入与排除路径、变更摘要和完整提交信息；已有暂存不得擅自清理或覆盖。",
-      "当前会话已确认且范围、内容、消息与暂存状态未变时可继续；执行前再次核验暂存差异。"
+    "related": [
+      "delivery-verification",
+      "scoped-commit"
     ],
-    "examples": [
-      {
-        "label": "按项目规范准备提交",
-        "text": "请按 CLAUDE.md 的提交规范准备这次提交，先列出拟提交文件、排除项和提交信息，等我确认后再执行。"
-      }
+    "clients": [
+      "codex",
+      "claude"
     ],
-    "notes": [
-      "不会自动 push。可选校验 hook 只识别部分内联 commit message，不检查提交范围，也不是全面拦截边界。"
-    ],
-    "related": ["scoped-commit", "validate-commit-msg.py"]
+    "scope": "user",
+    "requires": {
+      "optional_commands": [
+        "git",
+        "gh",
+        "glab",
+        "p4"
+      ]
+    }
   },
   "delivery-verification": {
     "title": "交付验证",
     "category": "运行与验证",
     "summary": "按变更范围选择已有检查，分层报告代码、测试、构建、预览与平台验收证据及其限制。",
-    "keywords": ["验证", "测试", "构建", "验收", "证据"],
+    "keywords": [
+      "验证",
+      "测试",
+      "构建",
+      "验收",
+      "证据"
+    ],
     "usage": [
       "读取项目规则并确定本次变更文件、受影响行为和相关默认检查。",
       "优先使用项目已有命令。仅文档变更检查内容、链接和相关生成物。按命令语义解释退出码，单列跳过或受阻的检查。",
@@ -169,13 +222,32 @@
     "notes": [
       "不默认新增测试或运行无关套件；发布、上传、部署和破坏性操作不能未经授权作为验证步骤。命令记录器不保存原始输出，也不是命令沙箱。"
     ],
-    "related": ["verification_runner.py", "task-handoff"]
+    "related": [
+      "verification_runner.py",
+      "task-handoff"
+    ],
+    "clients": [
+      "codex",
+      "claude"
+    ],
+    "scope": "user",
+    "requires": {
+      "files": [
+        "../../tools/verification_runner.py"
+      ]
+    }
   },
   "dev-language-polisher": {
     "title": "开发沟通英文润色",
     "category": "协作与交付",
     "summary": "把中英文开发沟通润色为自然的美式英语，保留技术含义并用中文说明主要语法和措辞调整。",
-    "keywords": ["英文润色", "翻译", "美式英语", "开发沟通", "提交信息"],
+    "keywords": [
+      "英文润色",
+      "翻译",
+      "美式英语",
+      "开发沟通",
+      "提交信息"
+    ],
     "usage": [
       "提供待翻译或润色的文本；保留命令、路径、标识符和反引号中的技术内容。",
       "中文输入译为自然英文，英文输入纠正语法和用词；混合输入按主要语义处理。",
@@ -188,15 +260,28 @@
       }
     ],
     "notes": [
-      "只润色文本，保留原有完成状态和技术字面量。指定只要译文或单行标题时直接按要求输出。Claude Code 与 Copilot 有同名来源。"
+      "只润色文本，保留原有完成状态和技术字面量。指定只要译文或单行标题时直接按要求输出。"
     ],
-    "related": ["commit"]
+    "related": [
+      "scoped-commit"
+    ],
+    "clients": [
+      "codex",
+      "claude"
+    ],
+    "scope": "user"
   },
   "dev-runtime-manager": {
     "title": "本地开发服务管理",
     "category": "运行与验证",
     "summary": "查看本地端口占用，在授权后启动开发服务、检查健康状态，并按记录收尾对应进程。",
-    "keywords": ["本地预览", "开发服务器", "端口", "进程", "Windows"],
+    "keywords": [
+      "本地预览",
+      "开发服务器",
+      "端口",
+      "进程",
+      "Windows"
+    ],
     "usage": [
       "先读项目启动约定并核查指定端口；确认可启动的程序、参数、工作目录和私密记录位置。",
       "端口状态为 available 时才尝试已授权的启动。区分 spawned 和服务就绪，只向记录进程直接监听的 127.0.0.1 端口发送无副作用的 HTTP GET。",
@@ -209,40 +294,47 @@
       }
     ],
     "notes": [
-      "DPAPI 记录需放在仓库外的用户私密目录，但不防同一账户恶意程序；此工具不是命令沙箱。停止会强制结束直接进程，不管理进程树，需另行核实后代状态。"
+      "DPAPI 记录需放在仓库外的用户私密目录，但不防同一账户恶意程序；此工具不是命令沙箱。停止会强制结束直接进程，不管理进程树，需另行核实后代状态。",
+      "仅原生 Windows 支持进程管理，WSL 或其他系统限只读诊断与项目指引。"
     ],
-    "related": ["runtime_manager.py", "delivery-verification"]
-  },
-  "init-project": {
-    "title": "初始化 Copilot 项目指南",
-    "category": "工具管理",
-    "summary": "扫描仓库技术栈、模块、验证方式和协作规则，生成或更新稳定结构的 Copilot 项目说明文件。",
-    "keywords": ["Copilot", "项目指南", "仓库扫描", "初始化", "项目约定"],
-    "usage": [
-      "检查项目标记文件、目录结构、构建测试配置、版本控制与协作说明，所有事实以仓库证据为准。",
-      "只盘点时不写文件。生成指南时按固定章节编写 `.github/copilot-instructions.md`，只列出已核实的项目技能。",
-      "写入后重新读取目标文件，检查必要章节和内容是否完整。"
+    "related": [
+      "runtime_manager.py",
+      "delivery-verification"
     ],
-    "examples": [
-      {
-        "label": "生成 Copilot 项目说明",
-        "text": "请扫描当前仓库并整理 `.github/copilot-instructions.md`；若文件已存在，先让我选择覆盖、增量更新或取消。"
-      }
+    "clients": [
+      "codex",
+      "claude"
     ],
-    "notes": [
-      "只写目标 Copilot 指南。已有文件按用户选定的模式处理，增量更新保留手写内容。避免写入临时例外、密钥和机器专属路径。"
+    "scope": "user",
+    "platforms": [
+      "windows"
     ],
-    "related": ["code-review"]
+    "requires": {
+      "files": [
+        "../../tools/runtime_manager.py"
+      ],
+      "capabilities": [
+        "windows-dpapi",
+        "tcp-owner"
+      ]
+    }
   },
   "project-orchestrator": {
     "title": "多代理项目协作",
     "category": "协作与交付",
     "summary": "逐项目核对规则并规划工作。主代理负责方案与验收，获准后按项目分工和当前能力委派。",
-    "keywords": ["跨项目", "任务拆解", "模型分工", "委派", "验收"],
+    "keywords": [
+      "跨项目",
+      "任务拆解",
+      "模型分工",
+      "委派",
+      "验收"
+    ],
     "usage": [
       "先读取各项目规则和工作区现状，按用户当前要求确定范围、角色及依赖。",
       "未获本轮委派授权时，主代理继续处理允许独立完成的工作。遇到强制分工时单列受限操作与原因。",
-      "获准委派后核对发起方的请求参数和派发结果，明确各自可写范围和验证证据。子代理的可选型号列表不能证明自身型号。UI 实施前按项目要求完成概念审核。"
+      "获准委派后核对发起方的请求参数和派发结果，明确各自可写范围和验证证据。子代理的可选型号列表不能证明自身型号。UI 实施前按项目要求完成概念审核。",
+      "按当前客户端读取 Codex 或 Claude Code 的委派说明，核对实际可选模型和工具权限。"
     ],
     "examples": [
       {
@@ -253,13 +345,36 @@
     "notes": [
       "技能本身不授权委派、改文件、提交或外部操作；遵从当前用户指示和实时可用模型，不把临时例外保存成长期规则。"
     ],
-    "related": ["task-handoff", "delivery-verification"]
+    "related": [
+      "task-handoff",
+      "delivery-verification"
+    ],
+    "clients": [
+      "codex",
+      "claude"
+    ],
+    "scope": "user",
+    "requires": {
+      "files": [
+        "references/codex.md",
+        "references/claude-code.md"
+      ],
+      "capabilities": [
+        "authorized-delegation"
+      ]
+    }
   },
   "scoped-commit": {
     "title": "Git 精确提交",
     "category": "代码与版本",
     "summary": "按确认范围提交，默认排除测试和验收文件，保护已有暂存。",
-    "keywords": ["Git 提交", "提交范围", "暂存", "工作区", "确认"],
+    "keywords": [
+      "Git 提交",
+      "提交范围",
+      "暂存",
+      "工作区",
+      "确认"
+    ],
     "usage": [
       "检查分支、暂存与未暂存差异和未跟踪文件，逐块核对混合文件。",
       "按用途列出默认排除的测试代码、测试数据、验收脚本、清单和验证产物。仅在用户明确要求纳入并确认范围后才提交这些文件。",
@@ -270,18 +385,46 @@
       {
         "label": "先审范围再提交",
         "text": "请准备提交这次改动：逐块检查差异，保留已有暂存，列出纳入和排除路径及提交信息，等我确认后再执行。"
+      },
+      {
+        "label": "按项目规范准备提交",
+        "text": "请按 CLAUDE.md 的提交规范准备这次提交，先列出拟提交文件、排除项和提交信息，等我确认后再执行。"
       }
     ],
     "notes": [
-      "不重置或清理原暂存，不擅自加入整个目录；确认后范围或内容变化必须复核，禁止默认 push。"
+      "不重置或清理原暂存，不擅自加入整个目录；确认后范围或内容变化必须复核，禁止默认 push。",
+      "Claude Code 原自定义 /commit 已合并到 /scoped-commit。可选 PreToolUse 检查脚本仅验证部分内联格式，需要单独配置。"
     ],
-    "related": ["workspace_inspector.py", "commit"]
+    "related": [
+      "workspace_inspector.py",
+      "validate-commit-msg.py"
+    ],
+    "clients": [
+      "codex",
+      "claude"
+    ],
+    "scope": "user",
+    "requires": {
+      "commands": [
+        "git"
+      ],
+      "files": [
+        "hooks/validate-commit-msg.py",
+        "../../tools/workspace_inspector.py"
+      ]
+    }
   },
   "task-handoff": {
     "title": "任务续做与交接",
     "category": "协作与交付",
     "summary": "依据现有进度文档和当前工作区证据恢复任务，区分已实现、已验证与待处理事项并交接下一步。",
-    "keywords": ["续做", "任务交接", "进度", "证据", "恢复"],
+    "keywords": [
+      "续做",
+      "任务交接",
+      "进度",
+      "证据",
+      "恢复"
+    ],
     "usage": [
       "优先重读已有计划、问题记录或交接文档，再检查当前源码、工作区和关联证据。",
       "有起始快照时对照变更；逐项标记实现与验证状态、命令环境、证据位置及剩余风险。",
@@ -296,13 +439,29 @@
     "notes": [
       "旧截图、构建和验收记录须与当前源码及目标重新核对；没有起始快照时，不能推断已有改动归属。"
     ],
-    "related": ["workspace_inspector.py", "project-orchestrator"]
+    "related": [
+      "workspace_inspector.py",
+      "project-orchestrator"
+    ],
+    "clients": [
+      "codex",
+      "claude"
+    ],
+    "scope": "user"
   },
   "asset-workflow": {
     "title": "素材版本与交付管理",
     "category": "设计与素材",
     "summary": "跟踪素材来源、修订版本、显式引用和交付验收，再将已核实的旧版本交给独立归档审查。",
-    "keywords": ["素材管理", "参考素材", "版本", "正式版", "引用检查", "导入验收", "归档审查"],
+    "keywords": [
+      "素材管理",
+      "参考素材",
+      "版本",
+      "正式版",
+      "引用检查",
+      "导入验收",
+      "归档审查"
+    ],
     "usage": [
       "确认素材根目录、权威来源、用途、审批人和交付目标；区分原件、样稿、候选与已确认版本。",
       "批量制作或导入前提供代表性样稿及准确范围，得到覆盖素材、转换、目标和用途的批准后再执行。",
@@ -321,7 +480,22 @@
       "storage manifest 的 complete:true 是人工范围声明，不会发现文件内部的隐式引用；必须列出所选根目录内全部普通文件。",
       "只有明确 superseded、显式 original:false、同 ID 唯一不同 official、无入链且非硬链接的版本才可能成为人工复核候选；冲突或覆盖不完整时全局阻断。候选不是移动清单。"
     ],
-    "related": ["asset_inspector.py", "storage_inspector.py", "storage-audit-and-archive", "ai-video-character-boards"]
+    "related": [
+      "asset_inspector.py",
+      "storage_inspector.py",
+      "storage-audit-and-archive",
+      "ai-video-character-boards"
+    ],
+    "clients": [
+      "codex",
+      "claude"
+    ],
+    "scope": "user",
+    "requires": {
+      "files": [
+        "../../tools/asset_inspector.py"
+      ]
+    }
   },
   "storage-audit-and-archive": {
     "title": "存储清点与归档审查",
@@ -365,13 +539,34 @@
       "storage_inspector.py",
       "asset-workflow",
       "asset_inspector.py"
-    ]
+    ],
+    "clients": [
+      "codex",
+      "claude"
+    ],
+    "scope": "user",
+    "requires": {
+      "files": [
+        "../../tools/storage_inspector.py",
+        "../../tools/storage_receipt_review.py"
+      ],
+      "capabilities": [
+        "go-archive-runtime"
+      ]
+    }
   },
   "data-change-review": {
     "title": "数据变更审阅",
     "category": "运行与验证",
     "summary": "按稳定键比较现有与传入的 CSV 或 JSON，审阅新增、更新、未变和仅原有记录，为获批更新留证。",
-    "keywords": ["数据对比", "CSV", "JSON", "主键", "变更审阅", "导入前检查"],
+    "keywords": [
+      "数据对比",
+      "CSV",
+      "JSON",
+      "主键",
+      "变更审阅",
+      "导入前检查"
+    ],
     "usage": [
       "确认现有基线、传入文件、权威来源及一个或多个稳定键；检查空键与重复键冲突。",
       "运行只读比较并审阅新增、更新、未变、仅原有记录及冲突数量，不把仅原有记录当作删除指令。",
@@ -387,13 +582,32 @@
     "notes": [
       "报告不包含业务值，但路径和摘要仍可能敏感。--verify 匹配且存在变更时仍返回 1，须核对 verification 和 status。3 表示键冲突，4 表示先前报告与当前输入不匹配。"
     ],
-    "related": ["data_diff.py", "asset-workflow"]
+    "related": [
+      "data_diff.py",
+      "asset-workflow"
+    ],
+    "clients": [
+      "codex",
+      "claude"
+    ],
+    "scope": "user",
+    "requires": {
+      "files": [
+        "../../tools/data_diff.py"
+      ]
+    }
   },
   "visual-design-review": {
     "title": "界面设计与还原验收",
     "category": "设计与素材",
     "summary": "先核准可实现的 UI 概念，再在相同视口和稳定状态下复核实现，避免把像素差异当作审美结论。",
-    "keywords": ["UI 概念", "视觉验收", "布局", "像素差异", "实现复核"],
+    "keywords": [
+      "UI 概念",
+      "视觉验收",
+      "布局",
+      "像素差异",
+      "实现复核"
+    ],
     "usage": [
       "只读评审直接检查已有证据。实施前复用仍适用的批准概念或按项目要求准备概念，遵守独立评审和概念图要求。",
       "主代理审阅概念，只有用户已授权且项目门槛满足后才开始实现；主代理掌握右侧内置浏览器和最终验收。",
@@ -409,6 +623,25 @@
     "notes": [
       "Skill 不自行授权 UI 修改、图像生成或浏览器操作；像素报告的 human_acceptance 未评估，不能代表审美或运行验收。"
     ],
-    "related": ["visual_compare.py", "delivery-verification"]
+    "related": [
+      "visual_compare.py",
+      "delivery-verification"
+    ],
+    "clients": [
+      "codex",
+      "claude"
+    ],
+    "scope": "user",
+    "requires": {
+      "optional_packages": [
+        "PIL"
+      ],
+      "capabilities": [
+        "visual-inspection"
+      ],
+      "files": [
+        "../../tools/visual_compare.py"
+      ]
+    }
   }
 }

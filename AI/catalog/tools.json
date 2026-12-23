@@ -2,34 +2,42 @@
   "skill_manager.py": {
     "title": "Skill 盘点与链接管理",
     "category": "工具管理",
-    "summary": "盘点仓库和指定位置的 Skills，检查来源与安装副本，并预演或建立所选 Codex Skill 链接。",
+    "summary": "盘点和诊断共享技能，核对依赖、客户端发现结果、冲突与缺失链接。",
     "keywords": [
       "Skill",
       "盘点",
       "检查",
       "链接",
       "Codex",
-      "Claude Code",
-      "Copilot"
+      "Claude Code"
     ],
     "usage": [
       "从仓库根目录运行 inventory 查看仓库来源 Skill、用户级安装位置和传入项目目录中的安装项。",
+      "运行 doctor 查看静态问题、可选依赖和待验证能力。需要实测时针对可信项目加 --probe。",
       "运行 check 检查 Skill 名称、描述、引用、Python 语法及已知安装副本；默认对 copy_differs 严格报错。",
       "只有明确声明的项目 skills/<name> 维护源才使用可重复的 --maintenance-source PATH；差异会写入 warnings，工具不会更新文件。",
-      "运行 link --name <skill> 先预演单个 Codex Skill；确认目标目录和冲突后，才考虑加 --apply 建立链接。"
+      "运行 sync --client all --scope user 预演，检查两个客户端的目标与冲突。仅为已获授权的安装加 --apply。"
     ],
     "examples": [
       {
+        "label": "预演两个客户端的用户级链接",
+        "text": "python -B AI/tools/skill_manager.py sync --client all --scope user"
+      },
+      {
         "label": "预演链接",
-        "text": "python -B AI\\Codex\\tools\\skill_manager.py link --name scoped-commit"
+        "text": "python -B AI\\tools\\skill_manager.py link --name scoped-commit"
       },
       {
         "label": "只检查指定项目",
-        "text": "$emptyHome = '<empty-home-directory>'\n$project = '<project-root>'\npython -B AI\\Codex\\tools\\skill_manager.py check --home $emptyHome --project $project"
+        "text": "$emptyHome = '<empty-home-directory>'\n$project = '<project-root>'\npython -B AI\\tools\\skill_manager.py check --home $emptyHome --project $project"
       },
       {
         "label": "声明项目维护源并查看差异警告",
-        "text": "$emptyHome = '<existing-empty-home-directory>'\n$project = '<project-root-containing-skills>'\n$maintenanceSource = Join-Path $project 'skills\\storage-audit-and-archive'\npython -B AI\\Codex\\tools\\skill_manager.py check --home $emptyHome --project $project --maintenance-source $maintenanceSource"
+        "text": "$emptyHome = '<existing-empty-home-directory>'\n$project = '<project-root-containing-skills>'\n$maintenanceSource = Join-Path $project 'skills\\storage-audit-and-archive'\npython -B AI\\tools\\skill_manager.py check --home $emptyHome --project $project --maintenance-source $maintenanceSource"
+      },
+      {
+        "label": "离线诊断",
+        "text": "python -B AI/tools/skill_manager.py doctor"
       }
     ],
     "notes": [
@@ -38,7 +46,7 @@
       "输出包含绝对路径和项目目录名；发布到 HTML 前应转换为仓库相对路径或只展示计数。",
       "--maintenance-source 仅放宽指定项目普通 skills/<name> 中的 copy_differs，并以 maintenance_source_differs warning 保留 changed_files；默认仍严格。它不豁免用户安装冲突、链接、不可读或非普通路径。",
       "维护源声明需唯一匹配仓库来源；声明错误或超出显式项目 skills 目录会报错。warnings 本身不改文件，也不保证改动适合保留；检查 changed_files 并另行处理。",
-      "link 默认只预演；--apply 会创建链接，拒绝覆盖同名目标。检查和盘点不判断改动是否获授权。"
+      "link 和 sync 默认只预演。--apply 只创建缺失链接，拒绝覆盖已有安装，不会清理额外的技能。"
     ],
     "params": [
       {
@@ -47,15 +55,15 @@
       },
       {
         "name": "check",
-        "description": "只读检查 frontmatter、仓库内引用、Python 语法及安装副本状态；默认 copy_differs 严格失败。"
+        "description": "只读检查 frontmatter、仓库内引用、Python 语法及安装状态，列出缺少和重叠的用户级入口。默认 copy_differs 严格失败。"
       },
       {
         "name": "link",
-        "description": "规划所选仓库 Codex Skill 的链接；默认仅预演。"
+        "description": "按名称建立目录链接，默认只预演。"
       },
       {
         "name": "--home",
-        "description": "inventory/check 的用户 Skills 根目录；link 用于检查旧式 Codex 安装。"
+        "description": "指定用户根目录，默认使用当前用户目录。"
       },
       {
         "name": "--project",
@@ -67,20 +75,45 @@
       },
       {
         "name": "--name",
-        "description": "link 必填；所选仓库 Codex Skill 名称，可重复指定。"
+        "description": "link 必填，指定 Skill 名称，可重复传入。"
       },
       {
         "name": "--dest",
-        "description": "link 目标 Skills 目录；默认是 home 下的 .agents/skills。"
+        "description": "link 可显式指定目录，默认使用所选客户端的用户级入口。"
       },
       {
         "name": "--apply",
         "description": "实际创建预演中可建立的链接；会写入目标目录。"
+      },
+      {
+        "name": "sync",
+        "description": "按 skills.json 补齐用户级链接，整批预检。"
+      },
+      {
+        "name": "--client",
+        "description": "link 可选 codex 或 claude。sync 还支持 all。"
+      },
+      {
+        "name": "--scope",
+        "description": "sync 当前支持 user，跳过仅限项目的条目。"
+      },
+      {
+        "name": "doctor",
+        "description": "默认只读检查入口、平台、依赖及常见规则冲突。"
+      },
+      {
+        "name": "--probe",
+        "description": "选择 codex、claude 或 all，显式调用本机客户端读取列表。"
+      },
+      {
+        "name": "--claude-bin",
+        "description": "指定可信 Claude Code 原生可执行文件的绝对路径。"
       }
     ],
     "related": [
       "workspace_inspector.py",
-      "scoped-commit"
+      "scoped-commit",
+      "skill_probe.py"
     ]
   },
   "workspace_inspector.py": {
@@ -104,7 +137,7 @@
     "examples": [
       {
         "label": "记录并比较 AI 目录",
-        "text": "$tool = 'AI\\Codex\\tools\\workspace_inspector.py'\n$repo = '<repo-root>'\n$tag = [guid]::NewGuid().ToString('N')\n$baseline = Join-Path $env:TEMP \"workspace-$tag.json\"\n$report = Join-Path $env:TEMP \"workspace-diff-$tag.json\"\npython -B $tool snapshot --repo $repo --path AI --output $baseline\npython -B $tool compare --repo $repo --path AI --baseline $baseline --output $report"
+        "text": "$tool = 'AI\\tools\\workspace_inspector.py'\n$repo = '<repo-root>'\n$tag = [guid]::NewGuid().ToString('N')\n$baseline = Join-Path $env:TEMP \"workspace-$tag.json\"\n$report = Join-Path $env:TEMP \"workspace-diff-$tag.json\"\npython -B $tool snapshot --repo $repo --path AI --output $baseline\npython -B $tool compare --repo $repo --path AI --baseline $baseline --output $report"
       }
     ],
     "notes": [
@@ -168,7 +201,7 @@
     "examples": [
       {
         "label": "记录项目测试",
-        "text": "$report = Join-Path $env:TEMP (\"verification-\" + [guid]::NewGuid().ToString('N') + '.json')\npython -B AI\\Codex\\tools\\verification_runner.py --cwd '<project-root>' --timeout 120 --label 'project tests' --output $report -- python -m pytest -q"
+        "text": "$report = Join-Path $env:TEMP (\"verification-\" + [guid]::NewGuid().ToString('N') + '.json')\npython -B AI\\tools\\verification_runner.py --cwd '<project-root>' --timeout 120 --label 'project tests' --output $report -- python -m pytest -q"
       }
     ],
     "notes": [
@@ -227,7 +260,7 @@
     "examples": [
       {
         "label": "比较两张截图",
-        "text": "$tool = 'AI\\Codex\\tools\\visual_compare.py'\n$tag = [guid]::NewGuid().ToString('N')\n$diff = Join-Path $env:TEMP \"visual-diff-$tag.png\"\n$report = Join-Path $env:TEMP \"visual-diff-$tag.json\"\npython -B $tool '<before.png>' '<after.png>' --threshold 12 --tile-size 64 --diff-output $diff --output $report"
+        "text": "$tool = 'AI\\tools\\visual_compare.py'\n$tag = [guid]::NewGuid().ToString('N')\n$diff = Join-Path $env:TEMP \"visual-diff-$tag.png\"\n$report = Join-Path $env:TEMP \"visual-diff-$tag.json\"\npython -B $tool '<before.png>' '<after.png>' --threshold 12 --tile-size 64 --diff-output $diff --output $report"
       }
     ],
     "notes": [
@@ -288,11 +321,11 @@
     "examples": [
       {
         "label": "检查本地端口",
-        "text": "python -B AI\\Codex\\tools\\runtime_manager.py port --port 8765"
+        "text": "python -B AI\\tools\\runtime_manager.py port --port 8765"
       },
       {
         "label": "启动并核验进程状态",
-        "text": "$tool = 'AI\\Codex\\tools\\runtime_manager.py'\n$projectRoot = '<project-root>'\n$record = Join-Path $env:LOCALAPPDATA (\"codex-runtime-\" + [guid]::NewGuid().ToString('N') + '.json')\npython -B $tool start --cwd $projectRoot --port 8765 --record $record -- python -B -m http.server 8765 --bind 127.0.0.1\npython -B $tool status --record $record"
+        "text": "$tool = 'AI\\tools\\runtime_manager.py'\n$projectRoot = '<project-root>'\n$record = Join-Path $env:LOCALAPPDATA (\"codex-runtime-\" + [guid]::NewGuid().ToString('N') + '.json')\npython -B $tool start --cwd $projectRoot --port 8765 --record $record -- python -B -m http.server 8765 --bind 127.0.0.1\npython -B $tool status --record $record"
       }
     ],
     "notes": [
@@ -424,15 +457,15 @@
     "examples": [
       {
         "label": "校验分段稿并比对对白",
-        "text": "python -B AI\\Codex\\skills\\ai-video-storyboard\\scripts\\build_storyboard.py \"分段.md\" --dialogue \"剧本.md\""
+        "text": "python -B AI\\skills\\ai-video-storyboard\\scripts\\build_storyboard.py \"分段.md\" --dialogue \"剧本.md\""
       },
       {
         "label": "首次导出全片稿",
-        "text": "python -B AI\\Codex\\skills\\ai-video-storyboard\\scripts\\build_storyboard.py \"分段.md\" --dialogue \"剧本.md\" --output \"全片.md\""
+        "text": "python -B AI\\skills\\ai-video-storyboard\\scripts\\build_storyboard.py \"分段.md\" --dialogue \"剧本.md\" --output \"全片.md\""
       },
       {
         "label": "安全刷新同源导出稿",
-        "text": "python -B AI\\Codex\\skills\\ai-video-storyboard\\scripts\\build_storyboard.py \"分段.md\" --dialogue \"剧本.md\" --output \"全片.md\" --update"
+        "text": "python -B AI\\skills\\ai-video-storyboard\\scripts\\build_storyboard.py \"分段.md\" --dialogue \"剧本.md\" --output \"全片.md\" --update"
       }
     ],
     "params": [
@@ -483,7 +516,7 @@
     "examples": [
       {
         "label": "预演单个输出复制",
-        "text": "python -B AI\\Codex\\skills\\ai-video-portrait-match\\scripts\\save_outputs.py --dry-run --pair '<source-file>' '<new-destination-file>'"
+        "text": "python -B AI\\skills\\ai-video-portrait-match\\scripts\\save_outputs.py --dry-run --pair '<source-file>' '<new-destination-file>'"
       }
     ],
     "notes": [
@@ -511,7 +544,14 @@
     "title": "资产清点与引用检查",
     "category": "设计与素材",
     "summary": "扫描指定素材根目录，记录文件属性与摘要，并检查清单中的缺失引用和重复正式版本。",
-    "keywords": ["素材扫描", "SHA-256", "重复文件", "清单", "引用", "正式版"],
+    "keywords": [
+      "素材扫描",
+      "SHA-256",
+      "重复文件",
+      "清单",
+      "引用",
+      "正式版"
+    ],
     "usage": [
       "指定要扫描的素材根目录；按需提供 JSON 清单，路径相对该根目录。",
       "需要非 WAV 媒体时长时，仅传入明确可信的绝对 ffprobe 可执行文件路径。",
@@ -520,7 +560,7 @@
     "examples": [
       {
         "label": "清点素材并检查清单",
-        "text": "python -B AI\\Codex\\tools\\asset_inspector.py '<asset-root>' --manifest '<manifest.json>' --output '<new-report.json>'"
+        "text": "python -B AI\\tools\\asset_inspector.py '<asset-root>' --manifest '<manifest.json>' --output '<new-report.json>'"
       }
     ],
     "notes": [
@@ -530,12 +570,28 @@
       "original 是兼容旧清单的可选布尔值；本工具缺省按 false 处理，但存储审查会把缺失声明视为未知。storage manifest 的 complete:true 仅由 storage_inspector.py 解释，不是本扫描器验证出来的完整性结论。"
     ],
     "params": [
-      {"name": "ROOT", "description": "要扫描的素材根目录；清单路径均相对此目录。"},
-      {"name": "--manifest FILE", "description": "可选 JSON 资产清单，用于检查引用和正式版本冲突。"},
-      {"name": "--ffprobe ABSOLUTE_EXE", "description": "可选；仅执行显式提供的可信绝对 ffprobe 程序，用于测量非 WAV 时长。"},
-      {"name": "--output NEW.json", "description": "可选；独占新建 UTF-8 JSON 报告文件。"}
+      {
+        "name": "ROOT",
+        "description": "要扫描的素材根目录；清单路径均相对此目录。"
+      },
+      {
+        "name": "--manifest FILE",
+        "description": "可选 JSON 资产清单，用于检查引用和正式版本冲突。"
+      },
+      {
+        "name": "--ffprobe ABSOLUTE_EXE",
+        "description": "可选；仅执行显式提供的可信绝对 ffprobe 程序，用于测量非 WAV 时长。"
+      },
+      {
+        "name": "--output NEW.json",
+        "description": "可选；独占新建 UTF-8 JSON 报告文件。"
+      }
     ],
-    "related": ["asset-workflow", "storage_inspector.py", "data_diff.py"]
+    "related": [
+      "asset-workflow",
+      "storage_inspector.py",
+      "data_diff.py"
+    ]
   },
   "storage_inspector.py": {
     "title": "存储范围与归档候选审查",
@@ -561,11 +617,11 @@
     "examples": [
       {
         "label": "只读审查已清点的素材子目录",
-        "text": "$root = '<selected-asset-subdirectory>'\n$manifest = '<existing-manifest-outside-root.json>'\n$reports = '<existing-local-report-directory-outside-root>'\n$tag = [guid]::NewGuid().ToString('N')\n$report = Join-Path $reports \"storage-review-$tag.json\"\npython -B AI\\Codex\\tools\\storage_inspector.py $root --manifest $manifest --output $report"
+        "text": "$root = '<selected-asset-subdirectory>'\n$manifest = '<existing-manifest-outside-root.json>'\n$reports = '<existing-local-report-directory-outside-root>'\n$tag = [guid]::NewGuid().ToString('N')\n$report = Join-Path $reports \"storage-review-$tag.json\"\npython -B AI\\tools\\storage_inspector.py $root --manifest $manifest --output $report"
       },
       {
         "label": "按项目 profile 只读分类已验证清单",
-        "text": "$tool = 'AI\\Codex\\tools\\storage_inspector.py'\n$manifest = '<verified-v2-manifest.json>'\npython -B $tool --v2 classify --manifest $manifest --profile 'root-1=go-tool' --repo 'root-1=<absolute-go-tool-worktree>' --protect 'root-1=data/calendar'"
+        "text": "$tool = 'AI\\tools\\storage_inspector.py'\n$manifest = '<verified-v2-manifest.json>'\npython -B $tool --v2 classify --manifest $manifest --profile 'root-1=go-tool' --repo 'root-1=<absolute-go-tool-worktree>' --protect 'root-1=data/calendar'"
       }
     ],
     "notes": [
@@ -612,161 +668,6 @@
       "storage_git_guard.py"
     ]
   },
-  "data_diff.py": {
-    "title": "键控数据差异预览",
-    "category": "运行与验证",
-    "summary": "比较两份 UTF-8 CSV 或 JSON 对象数组，输出不含业务值的行级变化分类与可复核摘要。",
-    "keywords": ["数据对比", "CSV", "JSON", "主键", "差异", "输入摘要"],
-    "usage": [
-      "依次指定现有基线和传入文件，用一个或多个 --key 选择稳定键。",
-      "检查新增、更新、未变、仅原有记录与冲突分类，结合原始数据在本地复核。",
-      "获批写入前可用 --verify 对照先前报告；校验不匹配时停止并重新审阅。"
-    ],
-    "examples": [
-      {
-        "label": "用复合键预览 CSV 差异",
-        "text": "python -B AI\\Codex\\tools\\data_diff.py '<existing.csv>' '<incoming.csv>' --key account_id --key item_id --output '<new-report.json>'"
-      }
-    ],
-    "notes": [
-      "退出码 0 表示无变化，1 表示有新增、更新或仅原有记录，2 表示输入错误，3 表示空键或重复键冲突，4 表示先前报告的格式、顺序、键或输入摘要不匹配。",
-      "报告不含业务值且 action 为 preview_only；--verify 重新计算并严格核对先前报告的版本、输入顺序/格式/摘要、键、状态、摘要计数和行级结论，不会应用数据。该比对不是密码学签名或写入授权。--output 独占新建文件，输出路径仍可能暴露本机信息。"
-    ],
-    "params": [
-      {"name": "EXISTING INCOMING", "description": "依次提供现有与传入的 UTF-8 CSV 或 JSON 对象数组文件。"},
-      {"name": "--key FIELD", "description": "稳定键字段；必填且可重复以组成复合键。"},
-      {"name": "--verify PRIOR_REPORT.json", "description": "可选；校验当前输入格式、顺序、键和内容摘要与此前报告一致。"},
-      {"name": "--output NEW.json", "description": "可选；独占新建 UTF-8 JSON 报告文件。"}
-    ],
-    "related": ["data-change-review", "asset_inspector.py"]
-  },
-  "validate-commit-msg.py": {
-    "title": "Claude Code 提交信息钩子",
-    "category": "代码与版本",
-    "summary": "读取 Claude Code PreToolUse 的 JSON 输入，校验 Bash 中可识别的 Git 提交格式和署名限制。",
-    "keywords": [
-      "Claude Code",
-      "PreToolUse",
-      "hook",
-      "提交信息",
-      "Git"
-    ],
-    "usage": [
-      "仅在 Claude Code 的 PreToolUse/Bash hook 配置中调用；从标准输入读取 JSON，不接受普通命令行参数。",
-      "检查可识别的 git commit 命令：提交标题需符合项目格式，且不得含 Co-Authored-By。",
-      "使用前阅读并确认项目本地 hook 配置；此文件仅是验证辅助脚本，不会自行安装或修改 Git hooks。"
-    ],
-    "examples": [
-      {
-        "label": "模拟合法 hook 输入",
-        "text": "@{tool_input=@{command=\"git commit -m '[Modify][AI]Update tool catalog'\"}} | ConvertTo-Json -Depth 4 | python AI\\ClaudeCode\\skills\\commit\\hooks\\validate-commit-msg.py"
-      }
-    ],
-    "notes": [
-      "只解析输入文本，不执行 git 命令；识别不了提交命令或消息时默认放行，因此不能当作通用提交安全边界。",
-      "拒绝时向 stdout 输出 Claude Code hookSpecificOutput JSON 并以退出码 0 结束；输入格式错误也以 0 退出。",
-      "这是 ClaudeCode commit Skill 的内部 hook 辅助文件，不是供 Copilot/Codex 通用安装的命令行工具。"
-    ],
-    "params": [
-      {
-        "name": "stdin JSON",
-        "description": "读取 tool_input.command 字段；不使用位置参数。"
-      },
-      {
-        "name": "hook output",
-        "description": "拒绝时输出 PreToolUse 的 permissionDecision=deny JSON；允许时无输出。"
-      }
-    ],
-    "related": [
-      "commit",
-      "scoped-commit"
-    ]
-  },
-  "storage_classification.py": {
-    "title": "V2 分类审查实现",
-    "category": "工具管理",
-    "summary": "storage_inventory_v2.py --v2 classify 的内部实现；验证清单并生成 A-E review-only 分类，非独立 CLI。",
-    "keywords": [
-      "V2",
-      "存储分类",
-      "内部模块",
-      "只读审查"
-    ],
-    "usage": [
-      "由 storage_inspector.py --v2 classify 内部调用；不是独立命令入口。",
-      "分类结果用于人工审查，不授权移动、归档、覆盖或删除。"
-    ],
-    "notes": [
-      "保持与 storage_inspector.py、storage_inventory_v2.py、v2_manifest.py 同目录。"
-    ],
-    "related": [
-      "storage_inspector.py"
-    ]
-  },
-  "storage_git_guard.py": {
-    "title": "V2 Git 与保护边界",
-    "category": "工具管理",
-    "summary": "分类器使用的内部 Git/显式保护检查模块；未核实或不确定路径按保守保护处理。",
-    "keywords": [
-      "V2",
-      "存储分类",
-      "内部模块",
-      "只读审查"
-    ],
-    "usage": [
-      "由 storage_inspector.py --v2 classify 内部调用；不是独立命令入口。",
-      "分类结果用于人工审查，不授权移动、归档、覆盖或删除。"
-    ],
-    "notes": [
-      "保持与 storage_inspector.py、storage_inventory_v2.py、v2_manifest.py 同目录。"
-    ],
-    "related": [
-      "storage_inspector.py"
-    ]
-  },
-  "storage_inventory_v2.py": {
-    "title": "V2 清点实现模块",
-    "category": "工具管理",
-    "summary": "storage_inspector.py --v2 scan 的内部实现模块，不作为独立命令调用。",
-    "keywords": [
-      "内部模块",
-      "V2",
-      "断点续扫",
-      "元数据清点"
-    ],
-    "usage": [
-      "通过 storage_inspector.py --v2 scan 使用；不要单独导入、运行或部署此实现模块。",
-      "查看 storage-audit-and-archive 的 V2 storage review 说明，按来源卷准备独立报告目录并审阅 partial/complete 状态。"
-    ],
-    "notes": [
-      "这是 CLI 内部模块，命令入口、参数和只读合同由 storage_inspector.py 提供。"
-    ],
-    "related": [
-      "storage_inspector.py",
-      "storage-audit-and-archive"
-    ]
-  },
-  "storage_profiles.py": {
-    "title": "V2 profile 分类规则",
-    "category": "工具管理",
-    "summary": "按显式 profile 对已验证清单行分类的内部模块；不访问文件系统。",
-    "keywords": [
-      "V2",
-      "存储分类",
-      "内部模块",
-      "只读审查"
-    ],
-    "usage": [
-      "由 storage_inspector.py --v2 classify 内部调用；不是独立命令入口。",
-      "分类结果用于人工审查，不授权移动、归档、覆盖或删除。"
-    ],
-    "notes": [
-      "保持与 storage_inspector.py、storage_inventory_v2.py、v2_manifest.py 同目录。"
-    ],
-    "related": [
-      "storage_inspector.py"
-    ]
-  },
   "storage_receipt_review.py": {
     "title": "历史归档回执核对",
     "category": "工具管理",
@@ -786,11 +687,11 @@
     "examples": [
       {
         "label": "核对历史 sequence receipt",
-        "text": "python -B AI\\Codex\\tools\\storage_receipt_review.py --format sequence --members '<members.csv.gz>' --manifest-sha256 '<original-members-sha256>' --receipt '<receipt.jsonl>' --verification '<verification.json>'"
+        "text": "python -B AI\\tools\\storage_receipt_review.py --format sequence --members '<members.csv.gz>' --manifest-sha256 '<original-members-sha256>' --receipt '<receipt.jsonl>' --verification '<verification.json>'"
       },
       {
         "label": "核对单份 chunk receipt",
-        "text": "python -B AI\\Codex\\tools\\storage_receipt_review.py --format chunk --members '<members.csv>' --manifest-sha256 '<original-members-sha256>' --receipt '<receipt.jsonl>' --source-root 'D:\\selected-source'"
+        "text": "python -B AI\\tools\\storage_receipt_review.py --format chunk --members '<members.csv>' --manifest-sha256 '<original-members-sha256>' --receipt '<receipt.jsonl>' --source-root 'D:\\selected-source'"
       }
     ],
     "params": [
@@ -832,6 +733,28 @@
       "storage-audit-and-archive"
     ]
   },
+  "storage_inventory_v2.py": {
+    "title": "V2 清点实现模块",
+    "category": "工具管理",
+    "summary": "storage_inspector.py --v2 scan 的内部实现模块，不作为独立命令调用。",
+    "keywords": [
+      "内部模块",
+      "V2",
+      "断点续扫",
+      "元数据清点"
+    ],
+    "usage": [
+      "通过 storage_inspector.py --v2 scan 使用；不要单独导入、运行或部署此实现模块。",
+      "查看 storage-audit-and-archive 的 V2 storage review 说明，按来源卷准备独立报告目录并审阅 partial/complete 状态。"
+    ],
+    "notes": [
+      "这是 CLI 内部模块，命令入口、参数和只读合同由 storage_inspector.py 提供。"
+    ],
+    "related": [
+      "storage_inspector.py",
+      "storage-audit-and-archive"
+    ]
+  },
   "v2_manifest.py": {
     "title": "V2 清点报告格式模块",
     "category": "工具管理",
@@ -852,6 +775,174 @@
     "related": [
       "storage_inspector.py",
       "storage-audit-and-archive"
+    ]
+  },
+  "data_diff.py": {
+    "title": "键控数据差异预览",
+    "category": "运行与验证",
+    "summary": "比较两份 UTF-8 CSV 或 JSON 对象数组，输出不含业务值的行级变化分类与可复核摘要。",
+    "keywords": [
+      "数据对比",
+      "CSV",
+      "JSON",
+      "主键",
+      "差异",
+      "输入摘要"
+    ],
+    "usage": [
+      "依次指定现有基线和传入文件，用一个或多个 --key 选择稳定键。",
+      "检查新增、更新、未变、仅原有记录与冲突分类，结合原始数据在本地复核。",
+      "获批写入前可用 --verify 对照先前报告；校验不匹配时停止并重新审阅。"
+    ],
+    "examples": [
+      {
+        "label": "用复合键预览 CSV 差异",
+        "text": "python -B AI\\tools\\data_diff.py '<existing.csv>' '<incoming.csv>' --key account_id --key item_id --output '<new-report.json>'"
+      }
+    ],
+    "notes": [
+      "退出码 0 表示无变化，1 表示有新增、更新或仅原有记录，2 表示输入错误，3 表示空键或重复键冲突，4 表示先前报告的格式、顺序、键或输入摘要不匹配。",
+      "报告不含业务值且 action 为 preview_only；--verify 重新计算并严格核对先前报告的版本、输入顺序/格式/摘要、键、状态、摘要计数和行级结论，不会应用数据。该比对不是密码学签名或写入授权。--output 独占新建文件，输出路径仍可能暴露本机信息。"
+    ],
+    "params": [
+      {
+        "name": "EXISTING INCOMING",
+        "description": "依次提供现有与传入的 UTF-8 CSV 或 JSON 对象数组文件。"
+      },
+      {
+        "name": "--key FIELD",
+        "description": "稳定键字段；必填且可重复以组成复合键。"
+      },
+      {
+        "name": "--verify PRIOR_REPORT.json",
+        "description": "可选；校验当前输入格式、顺序、键和内容摘要与此前报告一致。"
+      },
+      {
+        "name": "--output NEW.json",
+        "description": "可选；独占新建 UTF-8 JSON 报告文件。"
+      }
+    ],
+    "related": [
+      "data-change-review",
+      "asset_inspector.py"
+    ]
+  },
+  "validate-commit-msg.py": {
+    "title": "Claude Code 提交信息钩子",
+    "category": "代码与版本",
+    "summary": "读取 Claude Code PreToolUse 的 JSON 输入，校验 Bash 中可识别的 Git 提交格式和署名限制。",
+    "keywords": [
+      "Claude Code",
+      "PreToolUse",
+      "hook",
+      "提交信息",
+      "Git"
+    ],
+    "usage": [
+      "仅在 Claude Code 的 PreToolUse/Bash hook 配置中调用；从标准输入读取 JSON，不接受普通命令行参数。",
+      "检查可识别的 git commit 命令：提交标题需符合项目格式，且不得含 Co-Authored-By。",
+      "使用前阅读并确认项目本地 hook 配置；此文件仅是验证辅助脚本，不会自行安装或修改 Git hooks。"
+    ],
+    "examples": [
+      {
+        "label": "模拟合法 hook 输入",
+        "text": "@{tool_input=@{command=\"git commit -m '[Modify][AI]Update tool catalog'\"}} | ConvertTo-Json -Depth 4 | python AI\\skills\\scoped-commit\\hooks\\validate-commit-msg.py"
+      }
+    ],
+    "notes": [
+      "只解析输入文本，不执行 git 命令；识别不了提交命令或消息时默认放行，因此不能当作通用提交安全边界。",
+      "拒绝时向 stdout 输出 Claude Code hookSpecificOutput JSON 并以退出码 0 结束；输入格式错误也以 0 退出。",
+      "这是 scoped-commit 中可单独配置的 Claude Code Hook。"
+    ],
+    "params": [
+      {
+        "name": "stdin JSON",
+        "description": "读取 tool_input.command 字段；不使用位置参数。"
+      },
+      {
+        "name": "hook output",
+        "description": "拒绝时输出 PreToolUse 的 permissionDecision=deny JSON；允许时无输出。"
+      }
+    ],
+    "related": [
+      "scoped-commit"
+    ],
+    "clients": [
+      "claude"
+    ]
+  },
+  "storage_classification.py": {
+    "title": "V2 分类审查实现",
+    "category": "工具管理",
+    "summary": "storage_inventory_v2.py --v2 classify 的内部实现；验证清单并生成 A-E review-only 分类，非独立 CLI。",
+    "keywords": [
+      "V2",
+      "存储分类",
+      "内部模块",
+      "只读审查"
+    ],
+    "usage": [
+      "由 storage_inspector.py --v2 classify 内部调用；不是独立命令入口。",
+      "分类结果用于人工审查，不授权移动、归档、覆盖或删除。"
+    ],
+    "notes": [
+      "保持与 storage_inspector.py、storage_inventory_v2.py、v2_manifest.py 同目录。"
+    ],
+    "related": [
+      "storage_inspector.py"
+    ]
+  },
+  "storage_profiles.py": {
+    "title": "V2 profile 分类规则",
+    "category": "工具管理",
+    "summary": "按显式 profile 对已验证清单行分类的内部模块；不访问文件系统。",
+    "keywords": [
+      "V2",
+      "存储分类",
+      "内部模块",
+      "只读审查"
+    ],
+    "usage": [
+      "由 storage_inspector.py --v2 classify 内部调用；不是独立命令入口。",
+      "分类结果用于人工审查，不授权移动、归档、覆盖或删除。"
+    ],
+    "notes": [
+      "保持与 storage_inspector.py、storage_inventory_v2.py、v2_manifest.py 同目录。"
+    ],
+    "related": [
+      "storage_inspector.py"
+    ]
+  },
+  "storage_git_guard.py": {
+    "title": "V2 Git 与保护边界",
+    "category": "工具管理",
+    "summary": "分类器使用的内部 Git/显式保护检查模块；未核实或不确定路径按保守保护处理。",
+    "keywords": [
+      "V2",
+      "存储分类",
+      "内部模块",
+      "只读审查"
+    ],
+    "usage": [
+      "由 storage_inspector.py --v2 classify 内部调用；不是独立命令入口。",
+      "分类结果用于人工审查，不授权移动、归档、覆盖或删除。"
+    ],
+    "notes": [
+      "保持与 storage_inspector.py、storage_inventory_v2.py、v2_manifest.py 同目录。"
+    ],
+    "related": [
+      "storage_inspector.py"
+    ]
+  },
+  "skill_probe.py": {
+    "title": "本机技能发现检查",
+    "category": "工具管理",
+    "summary": "由 doctor --probe 初始化指定本地客户端，核对技能名和覆盖范围。",
+    "related": [
+      "skill_manager.py"
+    ],
+    "notes": [
+      "仅检查可信项目和可执行文件。客户端可能写入自身日志或缓存，无需发送模型提示。"
     ]
   }
 }

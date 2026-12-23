@@ -22,7 +22,7 @@ python -B AI\tools\build_catalog.py --open
 
 搜索框下方会列出当前的分类、平台、资源类型、“仅收藏”和搜索词条件。点击单个标签只移除该条件；“清除全部”会清除这些筛选与搜索词，但保留收藏标记、排序、视图和主题。
 
-例如“工具管理 + Skills”组合中，Claude Code 可能为 0。先取消“工具管理”条件，再选择 Claude Code；目录内容变化时计数也会变化。
+例如，选择 Skills 后，“通用”计数为 0。切换到工具，即可筛选通用脚本。
 
 ## 检查与监听
 
@@ -38,10 +38,10 @@ python -B AI\tools\build_catalog.py --watch
 生成器只从仓库内以下位置读取内容，并拒绝越出仓库的源路径：
 
 - `AI/catalog/skills.json`、`tools.json`、`template.html`、`style.css`、`app.js`。
-- `AI/Codex/skills`、`AI/ClaudeCode/skills`、`AI/Copilot/skills` 中含 `SKILL.md` 的 Skill 目录及其 `scripts`、`hooks`、`bin` 文件。
-- 三个客户端各自 `tools` 目录的顶层 Python 文件，以及通用 `AI/tools` 目录的顶层 Python 文件。
+- `AI/skills/<name>/SKILL.md` 和同一目录下的 `scripts`、`hooks`、`bin` 及参考资料。
+- `AI/tools/` 的顶层 Python 工具。
 
-同类、同文件名且内容完全相同的客户端资源合并为一项，并列出所有来源；内容不同的同名资源保留为不同变体。目录条目内使用仓库相对来源链接，不写本机绝对路径。
+每个 Skill 只保存一份源码。第 2 版页面数据用 `sources[].clients` 保存适用平台。Skill 附带的脚本继承其平台，同一源码只显示一个链接。通用工具单独列为“通用”。同名工具内容不同时保留不同变体。目录条目只使用仓库相对链接。
 
 Skill 的来源说明读取 `SKILL.md` frontmatter 中的 `description`；Python 工具的来源说明读取模块 docstring，参数标记从可识别的 `argparse.add_argument("--...")` 调用提取。`description` 用于触发说明，不等于完整操作指南。标题、分类、摘要、关键词、步骤、示例、限制、参数说明和关联资源由相应 JSON 元数据提供。
 
@@ -49,10 +49,17 @@ Skill 的来源说明读取 `SKILL.md` frontmatter 中的 `description`；Python
 
 ### 新增资源
 
-1. 将 Skill 放入受支持客户端对应的 `AI/<Client>/skills/<name>/SKILL.md`；将客户端专用工具放入 `AI/<Client>/tools/`，通用 Python 工具放入 `AI/tools/`。
+1. 在 `AI/skills/<name>/SKILL.md` 维护技能，在 `skills.json` 登记同名条目。`clients` 必须为非空且不重复的数组，可选 `codex`、`claude`。`scope` 为 `user` 或 `project`。支持两个客户端的用户级条目示例为 `"clients": ["codex", "claude"], "scope": "user"`。安装预演和验收见 [共享技能指南](../README.md)。
 2. Skill 附属脚本放入 `scripts`、`hooks` 或 `bin` 子目录；当前目录扫描支持 Python、Shell、PowerShell、CMD、BAT、JavaScript、MJS、CJS 和 TypeScript 文件。
 3. 在 `skills.json` 或 `tools.json` 中按资源文件名添加中文说明；至少填写 `title`、`category` 和 `summary`，分类须属于受支持的五类。按实际需要补充 `keywords`、`usage`、`examples`、`notes`、`params` 与 `related`。
 4. 从仓库根目录运行 `python -B AI\tools\build_catalog.py`，再运行 `python -B AI\tools\build_catalog.py --check`。
+
+### 适配与诊断字段
+
+- `skills.json` 中的 `invocation` 默认为 `auto`。设为 `explicit` 时，`doctor` 检查适用客户端的 `disable-model-invocation: true` 或 `agents/openai.yaml` 中 `policy.allow_implicit_invocation: false`。`platforms` 可列出 `windows`、`linux`、`darwin`，省略表示未限定。
+- `requires` 各项均为字符串数组。`commands`、`packages` 分别用可执行文件名、Python 顶层导入名。仅部分场景使用的依赖放在 `optional_commands`、`optional_packages`。`files` 从技能物理目录定位，限于 `AI` 内。`capabilities` 记录仍需在目标宿主人工核验的能力。
+- `tools.json` 中技能附属脚本默认继承所属技能的客户端，也可用 `clients` 限定为子集。例如消息检查 Hook 只供 Claude Code 使用。旧自定义 `commit` 的收藏和详情链接由 `app.js` 转向 `scoped-commit`。
+- 用 `python -B AI/tools/skill_manager.py doctor` 检查本机部署与适配声明。实际客户端检查见[诊断与客户端验收](../README.md#诊断与客户端验收)。
 
 ### 修改或移除资源
 
@@ -62,6 +69,6 @@ Skill 的来源说明读取 `SKILL.md` frontmatter 中的 `description`；Python
 
 ## CI 与验收边界
 
-仓库已提供 [AI Toolbox workflow](../../.github/workflows/ai-toolbox.yml)。先在本地生成并检查 `AI/index.html`，再将页面和对应目录源提交、推送到 GitHub；当提交路径命中 workflow 的过滤规则时，push 或 PR 事件会触发检查。
+[AI Toolbox 工作流](../../.github/workflows/ai-toolbox.yml) 配置了 GitHub Actions 的 `push` 和 `pull_request` 事件及路径过滤条件。本地 `git commit` 不会触发该工作流。远端是否执行取决于仓库设置、事件和变更路径，检查项目以对应版本的工作流文件为准。
 
-Workflow 运行 `python3 -B AI/tools/build_catalog.py --check` 和 `python3 -B -m unittest discover -s AI/tests -p 'test_build_catalog.py' -v`。`--check` 只读，不生成或回写页面；单元测试使用临时目录，不改写仓库源文件。CI 不会自动生成、提交或推送 `AI/index.html`，也不打开浏览器。上述检查只验证目录源可构建、已提交页面保持最新，以及生成器单元测试；不验证浏览器中的视觉呈现、交互行为、内容质量或业务验收。此处仅说明 workflow 配置，不表示它已在云端运行。
+在本地运行 `python -B AI/tools/build_catalog.py --check` 可核对来源与生成页是否一致。该命令不回写页面。运行目录相关测试前，先确认测试所用的目录布局和依赖与当前版本一致。归档技能后，还应核对目录条目、来源链接和筛选结果。浏览器呈现和客户端发现需单独验收。

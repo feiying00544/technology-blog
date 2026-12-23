@@ -5,11 +5,12 @@
   const raw = JSON.parse($('catalog-data').textContent);
   const items = Array.isArray(raw.items) ? raw.items : [];
   const categories = ['协作与交付', '代码与版本', '运行与验证', '设计与素材', '工具管理'];
-  const clients = [['Codex', '#5273df'], ['ClaudeCode', '#d78861'], ['Copilot', '#8971c3'], ['通用', '#5c8d87']];
+  const clients = [['Codex', '#5273df'], ['ClaudeCode', '#d78861'], ['通用', '#5c8d87']];
   const priority = ['project-orchestrator', 'scoped-commit', 'delivery-verification', 'visual-design-review', 'dev-runtime-manager', 'task-handoff'];
   const clientLabel = (name) => ({ClaudeCode: 'Claude Code'}[name] || name);
   const state = {category: '', platform: '', favoritesOnly: false, type: 'all', query: '', sort: 'default', view: 'grid'};
   const renamed = new Map([
+    ['skill:commit', 'skill:scoped-commit'],
     ['skill:portrait-reference-match', 'skill:ai-video-portrait-match'],
     ['skill:character-reference-board', 'skill:ai-video-character-boards']
   ]);
@@ -75,7 +76,7 @@
     return box;
   }
   function sourceNames(item) {
-    return [...new Set((item.sources || []).map((source) => source.client))];
+    return [...new Set((item.sources || []).flatMap((source) => source.clients))];
   }
   function notify(message) {
     const toast = $('toast');
@@ -381,7 +382,7 @@
     for (const source of item.sources || []) {
       if (!source.href || /^(?:[a-z][a-z0-9+.-]*:|\/|\\)/i.test(source.href) || source.href.split('/').includes('..')) continue;
       const link = node('a', 'source-link'); link.href = source.href; link.target = '_blank'; link.rel = 'noopener';
-      link.append(node('strong', '', clientLabel(source.client)), node('span', '', source.path)); links.append(link);
+      link.append(node('strong', '', source.clients.map(clientLabel).join(' / ')), node('span', '', source.path)); links.append(link);
     }
     sources.append(links); body.append(sources);
     const related = (item.related || []).map((id) => items.find((x) => x.id === id)).filter(Boolean);

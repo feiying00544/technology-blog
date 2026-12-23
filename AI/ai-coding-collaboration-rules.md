@@ -127,7 +127,7 @@
 | Claude Code | `~/.claude/CLAUDE.md` | 已有英文规则。与 Codex 的通用协作约定一致，另有提交信息禁止附加署名的要求。 |
 | GitHub Copilot | `~/.copilot/copilot-instructions.md` | 该位置未找到文件，其他设置入口未核实。 |
 
-跨项目规划和有条件的委派见 [project-orchestrator](Codex/skills/project-orchestrator/SKILL.md)。Skill 安装与同名来源核对见 [Codex Skills](Codex/README.md)。
+跨项目规划和有条件的委派见 [project-orchestrator](skills/project-orchestrator/SKILL.md)。Skill 安装与同名来源核对见 [共享 Skills](README.md)。
 
 ---
 

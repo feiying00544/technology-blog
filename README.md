@@ -6,7 +6,7 @@ Personal knowledge base covering DevOps, backend development, and system adminis
 
 ## AI
 
-Codex 技能中文指南：按场景选择 project-orchestrator（跨项目协调）、scoped-commit（确认范围后提交）、task-handoff（核对进度后续做）、delivery-verification（分层验证）、visual-design-review（UI 概念审批与实现复核）或 dev-runtime-manager（本地开发进程管理）；安装或更新前先看 [Codex Skills 使用指南](AI/Codex/README.md) 并盘点已有安装，避免覆盖和重复链接。
+Codex 和 Claude Code 技能中文指南：按场景选择 project-orchestrator（跨项目协调）、scoped-commit（确认范围后提交）、task-handoff（核对进度后续做）、delivery-verification（分层验证）、visual-design-review（UI 概念审批与实现复核）或 dev-runtime-manager（本地开发进程管理）；安装或更新前先看 [共享 Skills 使用指南](AI/README.md) 并盘点已有安装，避免覆盖和重复链接。
 
 AI Toolbox 离线页：[AI Toolbox Offline Catalog](AI/index.html) 是生成的静态页面，点击可在浏览器打开；若文件尚未生成或需要刷新，可在仓库根目录运行 `python -B AI\tools\build_catalog.py --open`，更多维护说明见 [AI Toolbox 使用说明](AI/catalog/README.md)。
 
@@ -17,22 +17,25 @@ AI Toolbox 离线页：[AI Toolbox Offline Catalog](AI/index.html) 是生成的�
 | [Task-Based Model Routing](AI/task-based-model-routing.md) | Route tasks to specific models and effort tiers via subagents (Claude Code) and custom agents (Copilot) |
 | [AI Toolbox Offline Catalog](AI/index.html) | Offline index of repository-maintained AI skills and tools; open the generated HTML file directly |
 | [AI Toolbox Catalog Guide](AI/catalog/README.md) | Build, check, and maintain the offline AI toolbox catalog from the repository root |
-| [Codex Skills Guide](AI/Codex/README.md) | Chinese guide to the repository's Codex skills, helper tools, checks, and installation management |
-| [Project Orchestrator Skill](AI/Codex/skills/project-orchestrator/SKILL.md) | Coordinate authorized cross-project software work and agent responsibilities |
-| [Scoped Commit Skill](AI/Codex/skills/scoped-commit/SKILL.md) | Prepare user-confirmed commits while preserving pre-existing staged changes |
-| [Task Handoff Skill](AI/Codex/skills/task-handoff/SKILL.md) | Resume work from current project state and existing evidence |
-| [Delivery Verification Skill](AI/Codex/skills/delivery-verification/SKILL.md) | Verify scoped changes and report evidence by acceptance layer |
-| [Visual Design Review Skill](AI/Codex/skills/visual-design-review/SKILL.md) | Review an approved UI concept and implementation without treating pixel metrics as design approval |
-| [Development Runtime Manager Skill](AI/Codex/skills/dev-runtime-manager/SKILL.md) | Manage authorized local development processes through recorded ownership |
-| [AI Video 01 · Portrait Match](AI/Codex/skills/ai-video-portrait-match/SKILL.md) | Match selected portrait attributes and record approved views |
-| [AI Video 02 · Character Boards](AI/Codex/skills/ai-video-character-boards/SKILL.md) | Prepare separate face and headless wardrobe boards or revise an overview |
-| [AI Video 03 · Storyboard](AI/Codex/skills/ai-video-storyboard/SKILL.md) | Plan shot continuity, masked first frames and both video prompt formats |
-| [Asset Workflow Skill](AI/Codex/skills/asset-workflow/SKILL.md) | Track asset provenance, versions, references, import acceptance and archive review handoffs |
-| [Storage Audit and Archive Skill](AI/Codex/skills/storage-audit-and-archive/SKILL.md) | Review storage and archive candidates from explicit manifests without treating reports as movement approval |
-| [Data Change Review Skill](AI/Codex/skills/data-change-review/SKILL.md) | Review keyed CSV or JSON changes and reverify an approved diff before application |
-| [Asset Inspector Tool](AI/Codex/tools/asset_inspector.py) | Inspect explicit media roots and check manifest references, version conflicts, hashes and media metadata |
-| [Storage Inspector Tool](AI/Codex/tools/storage_inspector.py) | Compare a complete root-relative manifest with local file metadata and report non-actionable archive review candidates |
-| [Commit Skill](AI/ClaudeCode/skills/commit/README.md) | Claude Code commit helper with optional best-effort message-format hook |
+| [Shared Skills Guide](AI/README.md) | Chinese guide to the repository's shared Codex and Claude Code skills, helper tools, checks, and installation management |
+| [Project Orchestrator Skill](AI/skills/project-orchestrator/SKILL.md) | Coordinate authorized cross-project software work and agent responsibilities |
+| [Scoped Commit Skill](AI/skills/scoped-commit/SKILL.md) | Prepare user-confirmed commits while preserving pre-existing staged changes |
+| [Task Handoff Skill](AI/skills/task-handoff/SKILL.md) | Resume work from current project state and existing evidence |
+| [Delivery Verification Skill](AI/skills/delivery-verification/SKILL.md) | Verify scoped changes and report evidence by acceptance layer |
+| [Visual Design Review Skill](AI/skills/visual-design-review/SKILL.md) | Review an approved UI concept and implementation without treating pixel metrics as design approval |
+| [Development Runtime Manager Skill](AI/skills/dev-runtime-manager/SKILL.md) | Manage authorized local development processes through recorded ownership |
+| [AI Video 01 · Portrait Match](AI/skills/ai-video-portrait-match/SKILL.md) | Match selected portrait attributes and record approved views |
+| [AI Video 02 · Character Boards](AI/skills/ai-video-character-boards/SKILL.md) | Prepare separate face and headless wardrobe boards or revise an overview |
+| [AI Video 03 · Storyboard](AI/skills/ai-video-storyboard/SKILL.md) | Plan shot continuity, masked first frames and both video prompt formats |
+| [Asset Workflow Skill](AI/skills/asset-workflow/SKILL.md) | Track asset provenance, versions, references, import acceptance and archive review handoffs |
+| [Storage Audit and Archive Skill](AI/skills/storage-audit-and-archive/SKILL.md) | Review storage and archive candidates from explicit manifests without treating reports as movement approval |
+| [Data Change Review Skill](AI/skills/data-change-review/SKILL.md) | Review keyed CSV or JSON changes and reverify an approved diff before application |
+| [Asset Inspector Tool](AI/tools/asset_inspector.py) | Inspect explicit media roots and check manifest references, version conflicts, hashes and media metadata |
+| [Storage Inspector Tool](AI/tools/storage_inspector.py) | Compare a complete root-relative manifest with local file metadata and report non-actionable archive review candidates |
+| [Code Review Skill](AI/skills/code-review/SKILL.md) | Review scoped Git or Perforce changes |
+| [Developer Language Polisher](AI/skills/dev-language-polisher/USAGE.md) | Translate or polish developer communication |
+| [Scoped Commit Hook Guide](AI/skills/scoped-commit/README.md) | Configure the optional Claude Code message-format hook for scoped commits |
+| [Skill Manager](AI/tools/skill_manager.py) | Inspect shared skills, diagnose dependencies and check local client discovery |
 
 ## Docker
 
