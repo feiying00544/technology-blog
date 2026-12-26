@@ -500,7 +500,7 @@
   "storage-audit-and-archive": {
     "title": "存储清点与归档审查",
     "category": "工具管理",
-    "summary": "对明确选择的本地范围进行只读素材审查或可续扫元数据清点，并检查历史归档回执的一致性与证据边界。",
+    "summary": "对明确选择的本地范围进行只读清点和回执审查，按真实源卷规划可恢复归档并核对审批与证据边界。",
     "keywords": [
       "存储清点",
       "归档审查",
@@ -517,6 +517,7 @@
       "可用 --max-entries 限制新枚举行数，或用正有限数 --max-seconds 设置软预算；计时含旧前缀重验，不能打断单次 I/O、末尾复验或报告写入。",
       "V1 只在显式 hash-scope 读取文件内容；V2 只报告元数据与逻辑大小，purpose、retention、review 和 usage 保持 unknown，partial 不代表完整覆盖。",
       "查看 V1 阻断项、清单冲突、入链、硬链接、原件和唯一正式版本；V2 verify 检查报告结构和摘要，inventory-compare 不能证明归属或归档。",
+      "按真实源卷分别建立同卷目标和批次记录，独立核实有效控制根。核实卷或挂载与非重解析祖先，无合规同卷目标时停止。ZIP 仅为单独授权的备份，不算正式归档或释放容量。",
       "只读审查与比较不构成移动授权；按独立归档流程核对 keeper、恢复路径和精确操作范围。历史回执可用 storage_receipt_review.py 核对输入间一致性，但不访问端点、不证明当前状态或授权操作。",
       "V2 classify 可用重复 --profile ROOT_ID=PROFILE 绑定来源；未映射来源默认为 generic。profile 支持 go-tool、mini-game、codex、chatgpt、generic，其他未指定根默认为 generic。可选 --repo 绑定绝对仓库根，--protect 重复指定 root-relative 保护路径。"
     ],

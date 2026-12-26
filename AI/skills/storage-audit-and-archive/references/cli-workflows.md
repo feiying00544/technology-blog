@@ -29,18 +29,21 @@ The newer Go source may add summary-only discovery output, but the installed go-
 
 For `workspace-archive-csv-v1`, use a UTF-8 CSV with required columns `source_relative_path`, `bytes`, `sha256`, and `reason`. `bytes` must be a non-negative integer and `sha256` exactly 64 hexadecimal characters. Optional `identical_retained_path` identifies a proposed keeper to recheck; optional `disposition` makes the entire imported manifest reconcile-only. `reason` is preserved in the original input record. Destination-relative paths follow the source-relative paths for this format. Keep historical formats for their original records and honor the actual capabilities format list.
 
+Follow [Archive roots](../SKILL.md#archive-roots) for per-volume batches and control-root selection. Resolve the compatible executable and check both capability families before import. Reuse a current verified result when already available.
+
 The default import mode is `reconcile-only`. A read-only inventory or draft must not create or register a batch. Before any import, obtain approval for the exact reviewed rows, source/destination roots, path mapping, intended operation, control state-root, and profile/batch registration paths. For review and historical batches, keep `reconcile-only` explicit. Only an approved new archive batch with an exact disposition and approved roots may be imported as `archive` mode. Import the CSV as a new profile/batch selected for this exact scope:
 
 ```powershell
 $repoRoot = (Resolve-Path '.').Path
 $runtimeRoot = Join-Path $repoRoot 'output\skills\storage-audit-and-archive'
 $toolPath = Join-Path $runtimeRoot 'bin\1.5.0\go-tool.exe'
-$stateRoot = Join-Path $repoRoot 'verify\workspace-archive'
+$stateRoot = '<independently-verified-state-root>'
+& $toolPath disk-cleaner capabilities --json
 & $toolPath archive capabilities --json
 & $toolPath archive import --input '<reviewed.csv>' --format workspace-archive-csv-v1 --profile '<profile-id>' --batch '<batch-id>' --source-root '<source-root>' --destination-root '<destination-root>' --state-root $stateRoot --mode reconcile-only
 ```
 
-Read the returned manifest's profile, batch and paths. Resolve the exact manifest under the actual shared state-root; do not construct or assume a historical state-root from a payload directory. Reconcile current source and destination before any plan:
+Read the returned manifest's profile, batch and paths. Resolve the exact manifest under the verified state root. Do not infer a historical state root from a payload directory or migrate its control records with the payload. Reconcile current source and destination before any plan:
 
 ```powershell
 $manifest = Join-Path $stateRoot '<profile-id>\<batch-id>\manifest.json'
@@ -83,7 +86,7 @@ Present that exact summary and obtain explicit approval while it remains valid b
 & $toolPath archive restore --manifest $manifest --plan (Join-Path $stateRoot '<profile-id>\<batch-id>\restore-plan.json') --approval-digest '<approved-restore-digest>' --state-root $stateRoot
 ```
 
-After execute, resume, or restore, do not treat a zero exit code as completion. Compare each planned source and destination path and its expected size/hash, verify the final receipt and operation status, and reconcile completed versus remaining entries against interruption progress. Resolve discrepancies before reporting success.
+After execute, resume, or restore, do not treat a zero exit code as completion. Compare each planned source and destination path and its expected size/hash. For archive, verify source absence and destination content for each arrival. For restore, verify the reverse mapping and absence at the archive endpoint. Count both-present, both-missing, conflicting, unreadable, and protected items separately. Recheck keepers, final receipts, recovery records, and operation status against interruption progress. Resolve discrepancies before reporting success.
 
 When narrow archive-plan snapshots are needed, `--source-snapshot-scope` and `--destination-snapshot-scope` must be supplied together or both omitted. Each is a strict child directory and must cover all manifest entries plus retained/identical-retained paths on its side. These scopes affect snapshots only; they do not change the source/destination roots, manifest path mapping, or shared state-root. The saved receipt records the scopes, so preflight, execution/resume, and post-checks reuse them. Never pass scope flags to execute or resume.
 
@@ -113,7 +116,7 @@ The source version is 1.5.0; this does not establish that a deployed runtime has
 
 An executable plan carries `issuerStateDigest`, derived from the normalized state-root path. Execution must use the same state root and find matching issued and consumed plan records there. The sidecar also records `consumption-<approval-digest>.json`, tying the approval, manifest, operation and receipt digest together. If reviewing history from another state root, require the complete validated sidecar evidence (manifest, original manifest, restore map, journal mirrors, approval and consumption proof) before treating it as historical evidence. This proof is an integrity binding, not a forgery-resistant signature. It does not transfer approval or trigger recovery: establish the one active state root, reconcile evidence, create a new independent restore plan there, and obtain approval for its exact digest before any restore. Never maintain a second active control-state root.
 
-On Windows, executable move preflight binds file, source-parent and destination identities and security evidence. Source and destination directory DACLs must match exactly; unavailable, unreadable or unrepresentable DACL evidence fails closed. Immediately before rename, identities and DACLs are rechecked. Only regular, single-link files on the same volume are eligible; reparse points, hard links, cross-volume moves, changed parents or destination conflicts block execution. Created destination directories are checked against replacement by reparse points. This is a narrow move guarantee and does not make scans atomic or prevent hostile same-user concurrency.
+On Windows, when the destination does not yet exist, preflight compares the source file's direct parent DACL with the nearest existing destination directory DACL. Execution rechecks the actual destination parent and bound ancestors before rename. If a mismatch is already known, stop before registration. Do not change permissions to bypass the check. Executable move preflight binds file, source-parent and destination identities and security evidence. Source and destination directory DACLs must match exactly; unavailable, unreadable or unrepresentable DACL evidence fails closed. Immediately before rename, identities and DACLs are rechecked. Only regular, single-link files on the same volume are eligible; reparse points, hard links, cross-volume moves, changed parents or destination conflicts block execution. Created destination directories are checked against replacement by reparse points. This is a narrow move guarantee and does not make scans atomic or prevent hostile same-user concurrency.
 
 Execution journals an intent before each move and then records the observed result. An unresolved intent or final verification conflict means the operation is not closed. Reconcile and inspect the plan, journal and endpoints before any continuation; create and approve a fresh plan for a new approval. The full `restore-map.json` is the expected restore mapping. Compact `restore-success-<approval-digest>.jsonl` files are per-approval indexes of verified successes, not replacements for the map. A new approval writes a separate index. Do not claim completion from an expected map or a success index alone.
 

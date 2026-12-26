@@ -24,6 +24,14 @@ Help the user reach the stated storage or recovery goal. First establish whether
 - Identify the loaded Skill through its canonical source reference. The Python inspector and Go CLI are separate tools with separate contracts. For Go CLI operations, read [Go tool compatibility](references/go-tool-compatibility.md) and [CLI workflows](references/cli-workflows.md); for client discovery and canonical-source maintenance, read [deployment and discovery](references/deployment.md).
 - For provenance, official versions, source references, or batch material approval, use `asset-workflow` when available. Archive classification still needs its own keeper, usage, and recovery evidence.
 
+## Archive roots
+
+Group candidates by verified source volume. Give each group its own batch, manifest, dry-run, approval digest, receipt, and recovery record. Establish `sourceRoot` and `destinationRoot` for each group. Establish `stateRoot` independently from the user's scope or verified formal records. Reuse the single valid active control root when applicable. It may reside on a different volume if explicitly authorized. Do not infer it from a payload directory or move its records with the payload.
+
+On Windows, a suggested destination is `<source-volume-root>\tmp\<project>-archive\<batch>\`, such as `C:\tmp\mini-game-archive\<batch>\`. A source on F: needs its own verified F: destination. Drive letters are examples and do not prove volume identity. Verify the actual volume and ordinary, non-reparse ancestors at both endpoints. On other systems, verify that both endpoints share the same mount. Do not infer payload roots from repository paths, prior payload locations, or existing ZIP files.
+
+If the proposed destination is on another volume, propose a compliant destination on the source volume. Stop if none is available. Do not substitute ZIP, copy-delete, ACL changes, or weaker checks. A ZIP can be a separately authorized backup and does not constitute a formal archive or release source capacity.
+
 ## Review before action
 
 Prepare an exact, per-file proposal with source and destination mapping, measurement type, evidence, reason, keeper, recovery or regeneration procedure, and separate counts for payload versus control records. Keep retained, protected, historical replay, rebuildable output, acceptance evidence, and unknown items distinct.
@@ -32,7 +40,7 @@ For an audit or replay, finish with the findings. For movement, verify that curr
 
 ## Check completion
 
-Reconcile the original manifest, receipt and both endpoints, including after a zero exit. Count verified arrivals, remaining sources, copies present at both ends, missing items, mismatches and unreadable items separately. Check path, size and hash before declaring an arrival. Report partial or conflicting results explicitly. After interruption preserve the original records, diagnose any incomplete progress and recheck the plan before retrying. Never add new files to a partially completed batch.
+For each batch, reconcile the original manifest, receipt and both endpoints, including after a zero exit. For archive, verify each source is absent and each destination has the expected path, size and hash. For restore, verify the reverse mapping and absence at the archive endpoint. Count remaining sources, both-present, both-missing, mismatched and unreadable items separately. Recheck keepers, protected items and recovery records before declaring completion. Report partial or conflicting results explicitly. After interruption preserve the original records, diagnose any incomplete progress and recheck the plan before retrying. Never add new files to a partially completed batch.
 
 Keep client discovery as a reference to the canonical Skill source; do not maintain a second Skill body in a client cache.
 

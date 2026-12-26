@@ -28,12 +28,12 @@ The Go CLI and Python storage inspector are separate tools with separate capabil
 
 ## Approved archive lifecycle
 
-For a new batch, prepare and show the exact reviewed CSV, mappings, and separate payload/control roots first. Only after approval covering that exact batch may it be imported as an archive operation. Confirm the format and every option in current capabilities before use:
+For a new batch, follow [Archive roots](../SKILL.md#archive-roots) and prepare the exact reviewed CSV, mappings, and separate payload/control roots. Import only after approval of that exact batch. Confirm the format and every option in current capabilities before use.
 
 ```powershell
 $sourceRoot = '<approved-source-root>'
 $destinationRoot = '<approved-destination-root>'
-$stateRoot = '<selected-shared-state-root>'
+$stateRoot = '<independently-verified-state-root>'
 $profileId = '<profile-id>'
 $batch = '<batch-id>'
 $reviewedCsv = '<approved-manifest.csv>'
@@ -66,7 +66,7 @@ For `workspace-archive-csv-v1`, current documented fields are `source_relative_p
 
 The `stateRoot` contains control records and must remain distinct from the payload source/destination. Resolve it from the user's exact selection or verified manifests/receipts; never infer it from an archive payload path. Save plans and receipts only at new locations under the selected state root. Use only snapshot scopes declared by the current binary: directory scopes must cover each entry and keeper, while `manifest-files` (when declared, supported by toolVersion 1.4.0+) derives snapshots from that manifest's entries, keepers, and necessary parent directories. It is per manifest, mutually exclusive with directory scopes, and not a multi-batch transaction. Its receipt can include `snapshotMode`, `sourceSnapshot`, and `destinationSnapshot`; verify the declared roots, file records, hashes/identities, and digests against the normalized manifest and keeper paths. Execute/resume/restore consumes the saved plan's scope and snapshots; do not repeat scope flags.
 
-After interruption, reconcile the original batch and verify completed and remaining entries. Do not append new files. A consumed or rejected plan needs a fresh dry-run and plan, with approval for that plan's exact valid digest before resume. A supplement is a separate batch. Restore is separately planned and its exact digest approved before execution. Verify the final receipt against actual destination paths, sizes, and hashes; a source file being absent is not proof of success.
+After interruption, reconcile the original batch and verify completed and remaining entries. Do not append new files. A consumed or rejected plan needs a fresh dry-run and plan, with approval for that plan's exact valid digest before resume. A supplement is a separate batch. Restore is separately planned and its exact digest approved before execution. For archive, verify each source is absent and each destination has the expected size and hash. For restore, verify the reverse mapping and absence at the archive endpoint. Count both-present, both-missing, conflicting, unreadable, and protected items separately. Recheck keepers, receipts, and recovery records before reporting closure.
 
 ## Interpret measurements conservatively
 
@@ -78,7 +78,7 @@ Windows move safety requires matching source/destination directory DACLs and rec
 
 - Bounded scans are not complete workspace inventories. Keep omitted targets, limits, errors, reparse skips, nullable allocation totals, and partial status visible. Unknown or null allocation is not zero.
 - Distinguish logical file bytes, Windows allocated bytes, and volume free space. Sparse/compressed allocation, alternate streams, filesystem metadata, and actual freed bytes may remain unknown.
-- A same-volume move changes paths but releases no payload bytes; account for record overhead separately. A cross-volume move needs destination capacity while the source still exists. Do not claim source space is freed until transfer and destination verification succeed and the approved source action completes.
+- A same-volume move changes paths but releases no payload bytes; account for record overhead separately. Cross-volume capacity estimates do not authorize a move. The archive workflow requires a verified same-volume destination and fails closed across volumes. A separately authorized backup does not release source capacity.
 - When the declared estimate contract reports `payloadReleaseBytes` and `projectedFreeChangeBytes`, same-volume movement has zero payload release and a negative record-overhead delta; cross-volume payload/free-change values may be unknown. Keep capacity sufficiency and assumptions separate from measured free-space change.
 - Do not infer current roots, old state roots, keeper identity, remaining work, or closed status from payload names, a missing source, one receipt, or a preselected scan. Reconcile actual manifests, plans, receipts, and the source and destination before relying on historical records.
 
