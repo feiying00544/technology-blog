@@ -25,6 +25,7 @@ Start with the requested outcome. Invoking this skill grants no permission to de
 - Assign disjoint write scopes and sequence dependent steps. Include the goal, allowed paths and actions, protected changes, checks and expected evidence. Review actual changes and results before accepting a handoff.
 - For UI implementation, review an implementable concept first. Respect any required concept image, independent designer or user approval. A review-only task does not start implementation.
 - Preserve existing user changes and respect each project's own build, data, and release boundaries. A local check does not establish device, platform, or production acceptance.
+- For authorized Codex delegation, prefer a concise independent context. Reuse a follow-up for the same role and task when appropriate. Start a fresh context for independent review, contamination, or a different task. Follow the host reference for output guidance and checkpoints.
 - Do not generalize temporary, date-scoped exceptions into standing rules or save them in reusable project guidance.
 
 ## Handoff

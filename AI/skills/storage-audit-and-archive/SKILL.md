@@ -20,6 +20,12 @@ Help the user reach the stated storage or recovery goal. First establish whether
 ## Choose the relevant workflow
 
 - For a local directory inventory or manifest review, read [read-only storage review](references/storage-review.md). Use `storage_inspector.py --v2` for bounded, resumable metadata inventories across explicitly selected roots; use its V1 interface for the existing asset-manifest review contract. Both workflows are read-only and never move or delete files. After verifying a V2 inventory, `--v2 classify` accepts repeated profile mappings by `root_id` (unmapped sources default to `generic`); optional `--repo` binds an exact Git worktree and repeated `--protect` marks protected paths. `--v2 incremental` compares two validated inventory reports against the exact current roots for a bounded metadata review. Classification and incremental review do not authorize operations.
+- For Codex history growth or session-file metadata review, read [Codex history review](references/codex-history-review.md). Keep it separate from session artifact ownership and archive authorization.
+- For decisions spanning review sessions, read [batch decisions](references/batch-decisions.md). Preserve evidence and separate review status from authorization.
+- For incremental V2 evidence reuse and selected hashes, read [incremental review](references/incremental-review.md). Formal action still requires current validation and approval.
+- For Windows or application storage, read [Windows storage](references/windows-storage.md). Preserve active data and use the owning application's supported procedures.
+- For inventory cost and coverage limits, read [inventory overhead](references/inventory-overhead.md). Reuse valid evidence and report review costs separately.
+- For go-tool test storage or historical stage evidence, read [go-tool storage history](references/go-tool-test-storage.md). Revalidate current scope and capabilities before use.
 - For a current-session archive review, selected-thread replay, or new session-linked archive, read [session-linked archive review](references/session-archive.md). A session locator is context, not a CLI argument or authorization.
 - Identify the loaded Skill through its canonical source reference. The Python inspector and Go CLI are separate tools with separate contracts. For Go CLI operations, read [Go tool compatibility](references/go-tool-compatibility.md) and [CLI workflows](references/cli-workflows.md); for client discovery and canonical-source maintenance, read [deployment and discovery](references/deployment.md).
 - For provenance, official versions, source references, or batch material approval, use `asset-workflow` when available. Archive classification still needs its own keeper, usage, and recovery evidence.
@@ -45,7 +51,7 @@ For each batch, reconcile the original manifest, receipt and both endpoints, inc
 Keep client discovery as a reference to the canonical Skill source; do not maintain a second Skill body in a client cache.
 
 
-For the go-tool workspace deployment, resolve the CLI and strategy asset through `output/skills/storage-audit-and-archive/` as described in the Go tool references. This location is specific to that workspace deployment, not a universal installation path.
+For manual cleanup after an audit, follow [session binding](references/manual-cleanup.md) when the local helper and applicable project rules permit it. The session registers and previews the exact reviewed list and saves a pin only after independent review and authorization. Return the single manual command to the user. Never run the interactive menu or confirm deletion for the user. For directory cleanup, follow the separate preview and independently reviewed seal workflow in the same reference. Preserve roots and non-candidates.
 
 ## Historical receipt review
 

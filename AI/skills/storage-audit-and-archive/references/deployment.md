@@ -9,3 +9,5 @@ Use the project skill manager in the technology-blog checkout to inspect discove
 Client discovery is separate from the Go CLI contract. Check the selected CLI at its absolute workspace runtime path and query both `disk-cleaner capabilities --json` and `archive capabilities --json` before relying on a command or format. Follow [Go tool compatibility](go-tool-compatibility.md) and [CLI workflows](cli-workflows.md).
 
 This reference does not prescribe copying Skill content, executables, or strategy configuration into C: profile directories. Keep the CLI and strategy file in the go-tool workspace `output/` runtime tree and use the canonical Skill source for instructions.
+
+For optional manual cleanup, follow [session binding](manual-cleanup.md). Resolve the helper only in its verified workspace and respect the target project boundary. Registration is separate from client discovery and does not authorize deletion.
