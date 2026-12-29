@@ -31,7 +31,7 @@ For `workspace-archive-csv-v1`, use a UTF-8 CSV with required columns `source_re
 
 Follow [Archive roots](../SKILL.md#archive-roots) for per-volume batches and control-root selection. Resolve the compatible executable and check both capability families before import. Reuse a current verified result when already available.
 
-The default import mode is `reconcile-only`. A read-only inventory or draft must not create or register a batch. Before any import, obtain approval for the exact reviewed rows, source/destination roots, path mapping, intended operation, control state-root, and profile/batch registration paths. For review and historical batches, keep `reconcile-only` explicit. Only an approved new archive batch with an exact disposition and approved roots may be imported as `archive` mode. Import the CSV as a new profile/batch selected for this exact scope:
+The default import mode is `reconcile-only`. A read-only inventory or draft must not create or register a batch. Before any import, obtain approval for the exact reviewed rows, source/destination roots, path mapping, intended operation, control state-root, and profile/batch registration paths. For review and historical batches, keep `reconcile-only` explicit. Only an approved new archive batch with an exact disposition and approved roots may be imported as `archive` mode, and it must be imported once. Import the CSV as a new profile/batch selected for this exact scope:
 
 ```powershell
 $repoRoot = (Resolve-Path '.').Path
@@ -40,7 +40,7 @@ $toolPath = Join-Path $runtimeRoot 'bin\1.5.0\go-tool.exe'
 $stateRoot = '<independently-verified-state-root>'
 & $toolPath disk-cleaner capabilities --json
 & $toolPath archive capabilities --json
-& $toolPath archive import --input '<reviewed.csv>' --format workspace-archive-csv-v1 --profile '<profile-id>' --batch '<batch-id>' --source-root '<source-root>' --destination-root '<destination-root>' --state-root $stateRoot --mode reconcile-only
+& $toolPath archive import --input '<approved.csv>' --format workspace-archive-csv-v1 --profile '<profile-id>' --batch '<batch-id>' --source-root '<source-root>' --destination-root '<destination-root>' --state-root $stateRoot --mode archive
 ```
 
 Read the returned manifest's profile, batch and paths. Resolve the exact manifest under the verified state root. Do not infer a historical state root from a payload directory or migrate its control records with the payload. Reconcile current source and destination before any plan:
@@ -50,7 +50,7 @@ $manifest = Join-Path $stateRoot '<profile-id>\<batch-id>\manifest.json'
 & $toolPath archive reconcile --manifest $manifest --state-root $stateRoot
 ```
 
-If the user has separately approved an archive-mode batch, import it using `--mode archive`, inspect the normalized manifest and reconciliation result, and then generate a fresh dry-run. Save outputs only to new paths inside the same state-root:
+After importing the approved archive-mode batch, inspect the normalized manifest and reconciliation result, and then generate a fresh dry-run. Save outputs only to new paths inside the same state-root:
 
 ```powershell
 & $toolPath archive dry-run --manifest $manifest --operation archive --approval-ttl 15m --state-root $stateRoot --out (Join-Path $stateRoot '<profile-id>\<batch-id>\archive-plan.json')
@@ -89,6 +89,20 @@ Present that exact summary and obtain explicit approval while it remains valid b
 After execute, resume, or restore, do not treat a zero exit code as completion. Compare each planned source and destination path and its expected size/hash. For archive, verify source absence and destination content for each arrival. For restore, verify the reverse mapping and absence at the archive endpoint. Count both-present, both-missing, conflicting, unreadable, and protected items separately. Recheck keepers, final receipts, recovery records, and operation status against interruption progress. Resolve discrepancies before reporting success.
 
 When narrow archive-plan snapshots are needed, `--source-snapshot-scope` and `--destination-snapshot-scope` must be supplied together or both omitted. Each is a strict child directory and must cover all manifest entries plus retained/identical-retained paths on its side. These scopes affect snapshots only; they do not change the source/destination roots, manifest path mapping, or shared state-root. The saved receipt records the scopes, so preflight, execution/resume, and post-checks reuse them. Never pass scope flags to execute or resume.
+
+## Independent build candidate review
+
+The CLI contract is `python -I -B build/independent_build.py build [--session SESSION]`; run operations are `inspect --run-dir PATH`, `finish --run-dir PATH`, and `review --run-dir PATH`. Each successful operation writes one UTF-8 JSON line to stdout. The common fields are `schema: 1`, `operation`, `state`, `run_dir`, `session`, and `run_id`. Build and active inspect also report `exe_sha256`. Finish and review of a finished run report `inventory_path`, `csv_path`, `csv_sha256`, `candidate_count`, and `candidate_bytes`. `review --session SESSION` reports `schema`, `operation`, `session`, and `batches`; each batch reports `run_dir`, `run_id`, `state` (`active`, `finished`, or `error`), and validation results. An error batch includes an `error` value. An empty session returns an empty batch list. Failed commands exit nonzero and print one JSON error line on stderr without stdout output. Select the current batch explicitly and use its CSV only after `review --run-dir PATH` confirms `state: finished`.
+
+Its run layout and candidate handoff are:
+
+1. Each explicit run lives at `F:\tmp\go-tool-session-build-<session>\wb-<32-hex-random>`. The local module download proxy at `F:\code\go\pkg\mod\cache\download` is read-only; Go caches and temporary compiler output are private to that run. The offline toolchain is fixed at `C:\Program Files\Go` and must match the `go` version in the repository's `go.work`. The current write estimate is 3 GiB. C: and the target volume must each stay above `max(10 GiB, 2 × estimated write)`; warnings apply below 30 GiB on C: and 20 GiB on F:.
+2. Use only the run explicitly selected in the workbench. Previously created active runs can be selected and inspected before finishing. Legacy temporary experiment directories and standalone executables are not trusted runs. After the application and its service stop, finish that run and read-only review its reported state, inventory path, CSV path, and candidate count. Current-user DPAPI binding does not defend against malicious processes running as the same user. The run summary and CSV are evidence for review, not an approval or proof that every listed file is disposable. A session review containing any `error` batch is incomplete, even if the command exits successfully.
+3. Set `sourceRoot` to the exact selected `wb-<32-hex-random>` directory. Keep candidate paths relative to this directory. The generated CSV contains inventoried ordinary files, including the executable, private caches, and logs. It is not a pre-approved shortlist. Inspect the finished run and confirm each candidate's current size, SHA-256, regeneration path, and lack of active use. Protect shared cache/proxy inputs, control records, and retained recovery evidence. Private per-run caches can be considered individually when their regeneration and restore costs are understood. Exclude active, protected, unknown, and unreviewed files. Do not promote the whole run automatically.
+4. If every generated CSV row is approved, use `archive-candidates.csv` directly. If some rows are excluded, prepare a reviewed subset that preserves the approved rows and records exclusions separately. Do not hand-recreate the entire CSV. Preserve UTF-8 and the exact `source_relative_path,bytes,sha256,reason` columns. Verify `bytes` as a non-negative integer and `sha256` as 64 hexadecimal characters. The destination must be a verified path on F: for the F: source. Establish `stateRoot` independently and preserve the single active control-root rules.
+5. Follow [session-linked archive review](session-archive.md) to present the exact proposed rows, roots, path mapping, reason, exclusions, recoverability, and payload/control counts. Do not import or register anything before the user approves that exact list and archive operation. After approval, follow [CSV import and archive lifecycle](#csv-import-and-archive-lifecycle), check the selected executable's live capabilities, and import once in `archive` mode. Reconcile, inspect the normalized manifest and keepers, then dry-run and obtain authorization for the exact valid plan digest before execution. Do not create a preliminary `reconcile-only` batch when the exact approved archive batch can be imported directly. Recheck both endpoints after the archive operation. Preserve build output until receipt and endpoint checks are reviewed. The per-batch lock coordinates cooperating processes only; independently verify active use before archive.
+
+Never choose a global newest run or infer a batch from timestamps. The run selection, CSV, reconciliation, and dry-run do not authorize movement. Do not automatically import, move, resume, restore, or delete files.
 
 ## Exact manifest-file snapshots (toolVersion 1.4.0+)
 
