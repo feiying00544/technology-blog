@@ -26,9 +26,13 @@ Before any Go CLI operation, query both command families through the same absolu
 
 The Go CLI and Python storage inspector are separate tools with separate capabilities. Never assume a command or option from another implementation or prior version.
 
+## Direct ordinary archive
+
+The `directOrdinaryArchive` contractRevision 1 is separate from the revision-2 `ordinaryArchive` contract. It uses Go `archive direct-ordinary` over stdin JSON/stdout JSONL, with Python bridge operations inspect, endpoints, prepare and execute. See the go-tool module documentation and direct archive plan for current operation boundaries. Do not infer this capability from revision 2; query the selected runtime.
+
 ## Independent-build ordinary archive
 
-For ordinary archive, use the workbench page “独立构建归档”; it explicitly selects a distinct active tool batch and finished payload batch and validates both CLI capabilities, protected receipt, executable hash, and lease through open_runtime. Revision 2 requires sourceExecutableGuard, selectedContentHash, unselectedMetadataOnly, directoryHandleGuard and singleOversizeEntry to be true. The historical 1.5.0 hash below does not identify or authorize the current 1.7 runtime; never hardcode a local pin. Runtime 1.5/1.6 has no ordinary archive support. Keep standard build capacity gates intact.
+For default go-tool direct ordinary archive, see the preceding direct contract: it accepts a successful, idle source run before `finish`, uses the `directOrdinaryArchive` capability revision 1, and is entered from “独立构建归档”. Use the ordinary revision-2 route only for its existing finished payload contract; there the workbench selects a distinct active tool batch and finished source batch and validates both CLI capabilities, protected receipt, executable hash and lease through open_runtime. Revision 2 requires sourceExecutableGuard, selectedContentHash, unselectedMetadataOnly, directoryHandleGuard and singleOversizeEntry to be true. The historical 1.5.0 hash below does not identify or authorize the current 1.7 runtime; never hardcode a local pin. Runtime 1.5/1.6 has no ordinary archive support. Keep standard build capacity gates intact.
 ## Approved archive lifecycle
 
 For a new batch, follow [Archive roots](../SKILL.md#archive-roots) and prepare the exact reviewed CSV, mappings, and separate payload/control roots. Import only after approval of that exact batch. Confirm the format and every option in current capabilities before use.
