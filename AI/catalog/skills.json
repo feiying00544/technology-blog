@@ -541,7 +541,7 @@
   "storage-audit-and-archive": {
     "title": "存储清点与归档审查",
     "category": "工具管理",
-    "summary": "对明确选择的本地范围进行只读清点和回执审查，按真实源卷规划可恢复归档并核对审批与证据边界。",
+    "summary": "对明确选择的本地范围进行只读清点和回执审查，区分正式可恢复归档与完成独立构建的普通归档设计。",
     "keywords": [
       "存储清点",
       "归档审查",
@@ -560,6 +560,7 @@
       "查看 V1 阻断项、清单冲突、入链、硬链接、原件和唯一正式版本；V2 verify 检查报告结构和摘要，inventory-compare 不能证明归属或归档。",
       "按真实源卷分别建立同卷目标和批次记录，独立核实有效控制根。核实卷或挂载与非重解析祖先，无合规同卷目标时停止。ZIP 仅为单独授权的备份，不算正式归档或释放容量。",
       "只读审查与比较不构成移动授权；按独立归档流程核对 keeper、恢复路径和精确操作范围。历史回执可用 storage_receipt_review.py 核对输入间一致性，但不访问端点、不证明当前状态或授权操作。",
+      "Windows go-tool 1.7.0 ordinary archive contract revision 2 可在能力字段匹配时用于 finished 独立构建批次；当前仅隔离合成根验证，真实 F: 控制根未通过。需显式选择另一个 active 工具批次并确认 ordinary 项；正式或中断批次不得降级。",
       "V2 classify 可用重复 --profile ROOT_ID=PROFILE 绑定来源；未映射来源默认为 generic。profile 支持 go-tool、mini-game、codex、chatgpt、generic，其他未指定根默认为 generic。可选 --repo 绑定绝对仓库根，--protect 重复指定 root-relative 保护路径。",
       "复用已验证且范围匹配的增量证据，区分会话产物与历史增长；按批次记录最新明确决定和证据，保护状态未经撤销不得转为候选。"
     ],

@@ -104,6 +104,26 @@ Its run layout and candidate handoff are:
 
 Never choose a global newest run or infer a batch from timestamps. The run selection, CSV, reconciliation, and dry-run do not authorize movement. Do not automatically import, move, resume, restore, or delete files.
 
+## Ordinary independent-build archive (Windows 1.7.0, contract revision 2)
+
+First use a separately selected active runtime batch and a different finished source batch in the workbench. The caller validates protected receipt, EXE SHA-256, lease and required capabilities from both CLIs. Never use a bare executable or global latest. The selected runtime must report ordinaryArchive schemaVersion 1, contractRevision 2, sourceExecutableGuard=true, selectedContentHash=true, unselectedMetadataOnly=true, directoryHandleGuard=true, and singleOversizeEntry=true. Runtime 1.5/1.6 is not eligible. Standard build capacity blocks remain in force.
+
+The following are child CLI argument shapes used by independent_archive_bridge.py after runtime.open_runtime validates the explicitly selected active tool batch and lease. Do not invoke these child commands directly outside the workbench bridge. Review input and output are absolute paths; output is a new direct child of the existing state root:
+
+```powershell
+& $toolPath archive capabilities --json
+& $toolPath archive ordinary-review --input '<review-input.json>' --state-root $stateRoot --out (Join-Path $stateRoot '<new-review.json>')
+& $toolPath archive ordinary-execute --review (Join-Path $stateRoot '<new-review.json>') --approval-digest '<approved-digest>' --state-root $stateRoot --progress
+& $toolPath archive ordinary-status --review (Join-Path $stateRoot '<new-review.json>') --state-root $stateRoot
+```
+
+The bridge selection record schema 1 returns selection_path, selection_sha256, selection_digest, approval_digest, entry_count and total_bytes. Save selection path, selection SHA-256 and approval digest. Reopen by explicitly selecting that file, entering its pin and digest, then reading selection and status; do not choose latest. Ordinary status schema 1 returns state, moved_count, total_count, pending_count, conflict_count, failure_index and exit_code. After non-completed execution, call status and report only counts verified by status. If partial with endpoint_unconfirmed, moved_count is only the count independently verified at endpoints, not total actual moves. The WPF page is 独立构建归档.
+
+The schema-v1 input carries sourceKind independent-build, exact source and existing same-volume destination roots, one unoccupied destinationSubdir, rebuildEvidence with kind independent-build-finished, proof digest and nonempty description, plus exact entries (sourceRelativePath, destinationRelativePath, bytes, sha256, category). Categories gocache, gomodcache, and tmp require their matching path prefixes; executable is restricted to out/go-tool.exe.
+
+Ordinary handling is for private, stopped, verified rebuildable entries. Sensitive entries stay retained; unselected files get metadata-only checks. The batch executable needs explicit rebuildability attestation. Chunks normally target 128 entries or 64 MiB; a single larger file may occupy its own chunk. Registration is checked while locked, with no duration guarantee. The workbench confirms the precise ordinary summary once. Conflicts stop processing. No overwrite, ACL change, or automatic recovery. For any non-completed result, call ordinary-status and report status-verified counts. Mixed batches finish and reconcile ordinary work first; important items then require a separately reviewed list and formal plan. A control_unproven preflight refusal can leave the selection CSV and empty target directory; it does not register or move files.
+
+The 1.7.0/rev2 CLI evidence includes isolated synthetic roots only; the real F: control root has not passed formal validation. Do not claim real-root acceptance without current evidence. Performance samples and limitations are recorded once in go-tool's workspace-archive module documentation. Runtime 1.5/1.6 lock overlap applies only while both hold the shared archive lock, not across the full ordinary operation.
 ## Exact manifest-file snapshots (toolVersion 1.4.0+)
 
 Use this only when `archive capabilities --json` declares snapshot mode `manifest-files`. It is for an already reviewed manifest whose exact files and keepers should be snapshotted without recursively scanning unrelated directory contents. It is mutually exclusive with both directory snapshot-scope flags.

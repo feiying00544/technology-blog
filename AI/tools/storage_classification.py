@@ -54,6 +54,7 @@ def build_classification(manifest, rows, profiles, repos=None, protected=None):
             result['base_tier'] = base_tier
             result['guard_tier'] = extra['guard_tier']
             result['tier'] = tier
+            result['_ordinary_candidate'] = storage_profiles.independent_build_candidate(row, context)
             output.append(result)
     dirs = {}
     for item in output:
@@ -110,6 +111,32 @@ def build_classification(manifest, rows, profiles, repos=None, protected=None):
     incomplete = (manifest['status'] != 'complete' or bool(manifest.get('changes')) or
                   not manifest.get('checkpoint', {}).get('exhausted', True) or repo_unverified or
                   any(item['kind'] in ('skipped', 'error') for item in output))
+    # Path patterns do not prove a finished build or authorize an action.
+    evidence_rules = {'go_run_evidence', 'go_dependency_audit', 'go_historical_evidence',
+                      'mini_project_copy', 'mini_snapshot_evidence', 'mini_capture_session',
+                      'mini_derived_media', 'mini_historical_build', 'app_log'}
+    for item in output:
+        candidate = item.pop('_ordinary_candidate', None)
+        suggestion = 'retain'
+        reason = '用途、归属、保护状态或覆盖仍需核实，暂时留存'
+        needed = ['确认完整覆盖、所有权、用途和保护状态']
+        if (not incomplete and item['kind'] == 'file' and not item['guard_tier']
+                and item['tier'] != 'D' and candidate and item['rule'] == 'unknown_source'):
+            suggestion = 'ordinary_candidate'
+            reason = '路径形态符合独立构建私有产物候选；仅凭名称不能证明可再生或未占用'
+            needed = ['验证当前用户绑定的 finished 证明和完整清单', '取得并核验批次 lease 与活动占用',
+                      '证明私有归属、可再生成及非敏感', '复核精确路径、身份、大小、哈希及目标']
+            if candidate == 'gomodcache':
+                needed.append('逐项比对可信本地代理；ZIP 检查保护路径与内容')
+            elif candidate == 'executable':
+                needed.append('验证可重新构建的可执行文件身份与哈希，确认不是当前运行时')
+        elif (not incomplete and item['kind'] == 'file' and not item['guard_tier']
+              and item['tier'] == 'C' and item['rule'] in evidence_rules):
+            suggestion = 'recoverable_review'
+            reason = '可能是重要历史或验收证据；需审阅归档及恢复关系'
+            needed = ['确认所有权、用途和保留要求', '审阅完整清单、恢复方案和正式归档授权']
+        item.update(archive_suggestion=suggestion, suggestion_reason=reason,
+                    required_evidence=needed, executable=False)
     summary = {'type': 'storage_classification_review', 'schema_version': 1,
                'status': 'partial' if incomplete else 'complete',
                'authority': 'review_only_no_move_or_delete', 'execution_candidates': 0,

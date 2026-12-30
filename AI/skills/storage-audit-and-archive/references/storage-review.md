@@ -110,6 +110,8 @@ python -B $tool --v2 classify --manifest $manifest `
 
 The gzip JSONL output starts with one `summary` record, followed by `entry` records. Each entry includes the profile-derived `base_tier`, the Git/protection `guard_tier`, and the combined `tier`. Directory entries include per-tier `subtree` file and logical-byte counts plus directory coverage summaries. These are nested summaries; do not add counts or bytes across parent and child directory rows. Bytes are logical sizes, not reclaimable capacity.
 
+For go-tool classifications, each entry also exposes archive_suggestion, suggestion_reason, required_evidence, and executable. archive_suggestion has exactly three values: ordinary_candidate, recoverable_review, or retain. It is advisory: ordinary_candidate means a possible private rebuildable candidate that still needs the listed finished-proof, lease, ownership, sensitivity and path checks; recoverable_review points to possible important history or acceptance evidence that needs its formal archive/recovery review; retain means unresolved, protected, or otherwise not proposed. executable is always false. The summary execution_candidates=0 is an explicit no-execution boundary; no classification suggestion authorizes movement, archive execution, or deletion.
+
 Treat incomplete coverage as unresolved. Unknown or uncollected entries may block parent directories; `partial` does not mean the unseen suffix is empty. The report is for human review only and contains no executable cleanup plan. It authorizes no move, archive, overwrite, or deletion. Treat paths and metadata as sensitive.
 
 ### go-tool retained test storage and opt-in worktree reuse

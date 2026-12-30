@@ -52,8 +52,37 @@ def build_context(profile, rows, source_path=""):
                         for marker in ("package.json", "project.json"))):
             copy_projects.add(path)
     return {"profile": profile, "entries": entries, "prefix": prefix,
-            "source": source, "valid": valid, "uncertain": uncertain,
+            "source": source, "raw_source": source_path, "valid": valid, "uncertain": uncertain,
             "aliases": aliases_seen, "copy_projects": copy_projects, "buckets": buckets}
+
+
+def independent_build_candidate(row, context):
+    """Identify a possible private build product without proving ownership or safety."""
+    if context.get("profile") != "go-tool" or row.get("kind") != "file":
+        return None
+    relative = row.get("path", "")
+    if not isinstance(relative, str) or "\\" in relative or any(x in ("", ".", "..") for x in relative.split("/")):
+        return None
+    source = context.get("raw_source", "").replace("\\", "/").rstrip("/")
+    full = source + "/" + relative
+    match = re.fullmatch(r"(?i:f:/tmp/go-tool-session-build-)([A-Za-z0-9][A-Za-z0-9._-]{0,63})/wb-[0-9a-f]{32}/(.+)", full)
+    if not match or match.group(1).endswith("."):
+        return None
+    path = match.group(2)
+    parts = path.lower().split("/")
+    protected = {".git", ".ssh", ".aws", ".gnupg", ".codex", ".config", ".env", "id_rsa", "id_ed25519", "data", "recovery", "backups"}
+    if any(p in protected or p.startswith(".env.") or re.search(r"(?:^|[._-])(credentials?|secrets?|tokens?|passwords?|private[._-]?keys?)(?:$|[._-])", p) or p.endswith((".key", ".pem", ".p12", ".pfx", ".crt", ".cer", ".dpapi", ".kdbx", ".db", ".sqlite", ".sqlite3")) for p in parts):
+        return None
+    cache = re.fullmatch(r"gocache/([0-9a-f]{2})/([0-9a-f]{64})-[ad]", path)
+    if cache and cache.group(1) == cache.group(2)[:2]:
+        return "gocache"
+    if re.fullmatch(r"tmp/go-build[0-9]+/b[0-9]+/(_pkg_\.a|[A-Za-z0-9_.-]+\.o|importcfg(?:\.link)?)", path):
+        return "tmp"
+    if re.fullmatch(r"gomodcache/cache/download/.+\.(zip|ziphash|mod|info)", path):
+        return "gomodcache"
+    if path == "out/go-tool.exe":
+        return "executable"
+    return None
 
 
 def _result(tier, rule, purpose, keep, rebuild, review):

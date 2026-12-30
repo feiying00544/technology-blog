@@ -26,6 +26,9 @@ Before any Go CLI operation, query both command families through the same absolu
 
 The Go CLI and Python storage inspector are separate tools with separate capabilities. Never assume a command or option from another implementation or prior version.
 
+## Independent-build ordinary archive
+
+For ordinary archive, use the workbench page “独立构建归档”; it explicitly selects a distinct active tool batch and finished payload batch and validates both CLI capabilities, protected receipt, executable hash, and lease through open_runtime. Revision 2 requires sourceExecutableGuard, selectedContentHash, unselectedMetadataOnly, directoryHandleGuard and singleOversizeEntry to be true. The historical 1.5.0 hash below does not identify or authorize the current 1.7 runtime; never hardcode a local pin. Runtime 1.5/1.6 has no ordinary archive support. Keep standard build capacity gates intact.
 ## Approved archive lifecycle
 
 For a new batch, follow [Archive roots](../SKILL.md#archive-roots) and prepare the exact reviewed CSV, mappings, and separate payload/control roots. Import only after approval of that exact batch. Confirm the format and every option in current capabilities before use.
