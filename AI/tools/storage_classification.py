@@ -114,20 +114,20 @@ def build_classification(manifest, rows, profiles, repos=None, protected=None):
     # Path patterns do not prove a finished build or authorize an action.
     evidence_rules = {'go_run_evidence', 'go_dependency_audit', 'go_historical_evidence',
                       'mini_project_copy', 'mini_snapshot_evidence', 'mini_capture_session',
-                      'mini_derived_media', 'mini_historical_build', 'app_log'}
+                      'mini_derived_media', 'mini_historical_build', 'education_evidence', 'app_log'}
     for item in output:
         candidate = item.pop('_ordinary_candidate', None)
         suggestion = 'retain'
         reason = '用途、归属、保护状态或覆盖仍需核实，暂时留存'
         needed = ['确认完整覆盖、所有权、用途和保护状态']
         if (not incomplete and item['kind'] == 'file' and not item['guard_tier']
-                and item['tier'] != 'D' and candidate and item['rule'] == 'unknown_source'):
+                and item['tier'] != 'D' and candidate and item['rule'] in ('unknown_source', 'go_private_build_product')):
             suggestion = 'ordinary_candidate'
             reason = '路径形态符合独立构建私有产物候选；仅凭名称不能证明可再生或未占用'
-            needed = ['验证当前用户绑定的 finished 证明和完整清单', '取得并核验批次 lease 与活动占用',
+            needed = ['核对当前用户的构建绑定和清单，Direct 要求成功且空闲，revision 2 要求 finished', '取得并核验批次 lease 与活动占用',
                       '证明私有归属、可再生成及非敏感', '复核精确路径、身份、大小、哈希及目标']
             if candidate == 'gomodcache':
-                needed.append('逐项比对可信本地代理；ZIP 检查保护路径与内容')
+                needed.append('Direct 保留模块缓存。其他受支持路径逐项比对可信本地代理并检查 ZIP 内保护项')
             elif candidate == 'executable':
                 needed.append('验证可重新构建的可执行文件身份与哈希，确认不是当前运行时')
         elif (not incomplete and item['kind'] == 'file' and not item['guard_tier']

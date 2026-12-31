@@ -13,6 +13,60 @@ def row(path, kind="directory", **kwargs):
 
 
 class ClassificationTests(unittest.TestCase):
+    def test_retirement_controls_outlive_task_output(self):
+        for path in ("verify/manual-cleanup-abc.json", "verify/manual-cleanup/receipt.jsonl",
+                     "verify/task/.workspace-archive-batch/restore-map.json",
+                     "verify/archived/session-t/GPUPersistentCache/DawnGraphiteCache/data_0",
+                     "resource/verify/receiver-selfcheck-1/log.json"):
+            for profile in ("mini-game", "go-tool", "education_project"):
+                self.assertEqual(self.result(profile, [row(path, "file")], path)["tier"], "D")
+
+    def test_only_recognized_archived_task_caches_get_retirement_review(self):
+        go = "output/archived/session-a/gocache/ab/ab" + "0" * 62 + "-d"
+        for profile, path in (("go-tool", go),
+                              ("education_project", "verify/archived/session-1/Default/GPUCache/data_0"),
+                              ("mini-game", "resource/verify/archived-session-a/ShaderCache/index")):
+            result = self.result(profile, [row(path, "file")], path)
+            self.assertEqual((result["tier"], result["rule"]), ("B", "archived_task_cache"))
+            for other in (path.replace("archived", "active"), path + ".db", path + ".json"):
+                self.assertNotEqual(self.result(profile, [row(other, "file")], other)["rule"], result["rule"])
+        wrong = go.replace("/ab/", "/aa/")
+        self.assertNotEqual(self.result("go-tool", [row(wrong, "file")], wrong)["rule"], "archived_task_cache")
+
+    def test_build_aliases_do_not_turn_the_runtime_into_a_candidate(self):
+        for prefix in ("F:/tmp/", "F:/code/go-tool/output/independent/"):
+            for session, expected in (("task", "executable"), ("archive-runtime", None)):
+                source = prefix + "go-tool-session-build-" + session + "/wb-" + "a" * 32
+                item = row("out/go-tool.exe", "file")
+                context = profiles.build_context("go-tool", [item], source)
+                self.assertEqual(profiles.independent_build_candidate(item, context), expected)
+                if expected and context["valid"]:
+                    self.assertEqual(profiles.classify(item, context)["rule"], "go_private_build_product")
+
+    def test_closeout_protects_long_lived_material_and_unknown_roots(self):
+        for profile, path in (("education_project", "verify/gewu-3d/tests/README.md"),
+                              ("education_project", "tests/gewu-3d/cases/history.test.mjs"),
+                              ("education_project", "deliverables/history/atlas.html"),
+                              ("mini-game", "code/client/MiniBattle/tests/fixture.json"),
+                              ("go-tool", "output/skills/tool/bin/tool.exe"),
+                              ("go-tool", ".local/archive/state/record.json"),
+                              ("go-tool", "output/active/test/build.dpapi")):
+            with self.subTest(path=path):
+                self.assertEqual(self.result(profile, [row(path, "file")], path)["tier"], "D")
+        for folder in ("active", "archived"):
+            path = f"output/{folder}/session-x"
+            self.assertEqual(self.result("education_project", [row(path)], path)["rule"], f"task_{folder}")
+        for profile, path in (("mini-game", "resource/verify/archived-session-x"),
+                              ("go-tool", "verify/archived/session-x")):
+            self.assertEqual(self.result(profile, [row(path)], path)["rule"], "task_archived")
+        for profile, path in (("mini-game", "resource/verify/active/session-x"),
+                              ("education_project", "output/active/something")):
+            self.assertNotEqual(self.result(profile, [row(path)], path)["rule"], "task_active")
+        self.assertEqual(self.result("education_project", [row("verify")], "verify",
+                                     "H:/tmp/education_project-archive-2026.12.30")["tier"], "E")
+        self.assertEqual(self.result("education_project", [row("a.png", "file")], "a.png",
+                                     "H:/code/education_project/verify")["tier"], "C")
+
     def result(self, profile, rows, target, source=""):
         return profiles.classify(next(r for r in rows if r["path"] == target), profiles.build_context(profile, rows, source))
 

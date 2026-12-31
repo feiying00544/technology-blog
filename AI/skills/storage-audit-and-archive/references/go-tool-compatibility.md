@@ -1,19 +1,22 @@
+> **Historical compatibility only.** The Go CLI contracts below apply only when a user explicitly selects an already verified compatible legacy CLI. Do not prepare or compile a dedicated runtime, auto-start Go as fallback, or treat the old F: destination as a current write target. Current ordinary tasks use the shared Python CLI.
+
 # Go Tool Compatibility
+
+> Historical reference. The go-tool `workspace-archive` and `disk-cleaner` modules have been retired. Commands below describe old records only. Do not build or launch a Go CLI as a fallback. Use the shared Python tools for current work and keep historical control records intact.
 
 Use this reference for the Go CLI in the go-tool workspace. The target workspace can use any language. The general storage inspector operates independently.
 
 ## Resolve the workspace runtime
 
-For the go-tool workspace, resolve the selected CLI and strategy file from the repository's ignored runtime output tree. From the repository root:
+Resolve the physical Skill directory through the installed link first. The following example runs from the verified technology-blog root. Select a separate target workspace explicitly.
 
 ```powershell
-$runtimeRoot = Join-Path (Resolve-Path '.').Path 'output\skills\storage-audit-and-archive'
-$goTool = Join-Path $runtimeRoot 'bin\1.5.0\go-tool.exe'
-$legacyGoTool = Join-Path $runtimeRoot 'bin\go-tool.exe'
-$targets = Join-Path $runtimeRoot 'assets\diskCleanerTargets.json'
+$runtimeRoot = Join-Path (Resolve-Path '.').Path 'AI\.local\runtime\storage-audit-and-archive'
+$goTool = Join-Path $runtimeRoot '1.5.0\go-tool.exe'
+$targets = Join-Path (Resolve-Path '.').Path 'AI\skills\storage-audit-and-archive\assets\diskCleanerTargets.json'
 ```
 
-The reviewed workspace runtime is the independent 1.5.0 executable at `bin/1.5.0/go-tool.exe` (SHA-256 `11466868355aa16a412b9f0d6d4bfedbe19c7eba8b4993a9fc3ae43af1397ce6`). Keep the existing `bin/go-tool.exe` path as a historical runtime location; it is not a fallback or substitute for 1.5.0. Verify the selected executable hash and query both capability families before use. The strategy asset remains `assets/diskCleanerTargets.json` (SHA-256 `951d181614b9789fbf748be0b6125183fed09f294e9085aa17286be52767f79a`).
+The reviewed workspace runtime is the independent 1.5.0 executable at `1.5.0/go-tool.exe` (SHA-256 `11466868355aa16a412b9f0d6d4bfedbe19c7eba8b4993a9fc3ae43af1397ce6`). Treat the old `bin/go-tool.exe` path as a historical runtime location; it is not a fallback or substitute for 1.5.0. Verify the selected executable hash and query both capability families before use. The strategy asset remains `assets/diskCleanerTargets.json` (SHA-256 `951d181614b9789fbf748be0b6125183fed09f294e9085aa17286be52767f79a`).
 
 Do not resolve the CLI from a client cache, Skill source directory, `PATH`, or a running service binary. If the runtime executable or strategy asset is absent, stop CLI work and continue only with supported read-only review. Do not copy or rebuild those assets during a review.
 
@@ -70,6 +73,8 @@ Review the normalized manifest, dry-run plan, receipt/state, candidate mappings,
 ```
 
 For `workspace-archive-csv-v1`, current documented fields are `source_relative_path`, `bytes`, `sha256`, and `reason`; `bytes` is non-negative and SHA-256 is 64 hexadecimal characters. Optional `identical_retained_path` identifies a proposed keeper for recheck. An input containing `disposition` is reconcile-only, not an archive candidate list. If current capabilities still declare `go-tool-legacy-json-v1`, treat that historical JSON-array format as reconcile-only; its legacy fields do not supply byte counts. Historical formats must never be re-imported as new movement candidates. Treat capabilities and the current normalized manifest as authoritative.
+
+For the go-tool project, keep historical control records separate from new operations. Before activating `.local/archive/state`, reconcile old registrations, consumed plans, unfinished actions, and other writers. Never initialize a missing lock as a shortcut, activate two roots, reissue an old approval at a new path, or select an archived copy as a live root. A matching executable hash or capabilities response alone does not establish a valid active state.
 
 The `stateRoot` contains control records and must remain distinct from the payload source/destination. Resolve it from the user's exact selection or verified manifests/receipts; never infer it from an archive payload path. Save plans and receipts only at new locations under the selected state root. Use only snapshot scopes declared by the current binary: directory scopes must cover each entry and keeper, while `manifest-files` (when declared, supported by toolVersion 1.4.0+) derives snapshots from that manifest's entries, keepers, and necessary parent directories. It is per manifest, mutually exclusive with directory scopes, and not a multi-batch transaction. Its receipt can include `snapshotMode`, `sourceSnapshot`, and `destinationSnapshot`; verify the declared roots, file records, hashes/identities, and digests against the normalized manifest and keeper paths. Execute/resume/restore consumes the saved plan's scope and snapshots; do not repeat scope flags.
 

@@ -1,7 +1,8 @@
 """Review-only classification of V2 inventory rows; no filesystem access."""
 import re
 
-_PROFILES = {"go-tool", "mini-game", "codex", "chatgpt", "generic"}
+_PROJECTS = {"go-tool", "mini-game", "education_project"}
+_PROFILES = _PROJECTS | {"codex", "chatgpt", "generic"}
 
 
 def _parts(path):
@@ -17,6 +18,7 @@ def build_context(profile, rows, source_path=""):
         raise ValueError("unknown profile")
     source = _parts(source_path)
     aliases = {"go-tool": ("go-tool",), "mini-game": ("mini-game",),
+               "education_project": ("education_project",),
                "codex": (".codex", "codex"), "chatgpt": ("chatgpt",)}
     positions = [i for i, part in enumerate(source) if part in aliases.get(profile, ()) or (profile in ("codex", "chatgpt") and part.startswith("openai." + profile + "_"))]
     history_root = profile in ("codex", "chatgpt") and source and source[-1] in ("sessions", "archived_sessions")
@@ -65,8 +67,8 @@ def independent_build_candidate(row, context):
         return None
     source = context.get("raw_source", "").replace("\\", "/").rstrip("/")
     full = source + "/" + relative
-    match = re.fullmatch(r"(?i:f:/tmp/go-tool-session-build-)([A-Za-z0-9][A-Za-z0-9._-]{0,63})/wb-[0-9a-f]{32}/(.+)", full)
-    if not match or match.group(1).endswith("."):
+    match = re.fullmatch(r"(?i:f:/(?:tmp|code/go-tool/output/independent)/go-tool-session-build-)([A-Za-z0-9][A-Za-z0-9._-]{0,63})/wb-[0-9a-f]{32}/(.+)", full)
+    if not match or match.group(1).endswith(".") or match.group(1).casefold() == "archive-runtime":
         return None
     path = match.group(2)
     parts = path.lower().split("/")
@@ -112,6 +114,24 @@ def classify(row, context):
         return out("D", "history_or_account", "会话、附件或账号状态", "个人记录和恢复关系", "不可推断", "仅按元数据核对")
     if name in (".run-tests-owned", ".run-tests-fingerprint.json") and "test-runs" in p:
         return out("D", "go_run_binding", "测试批次绑定信息", "关联与续跑证据", "不可推断", "保留并核对配对关系")
+    if context["profile"] in _PROJECTS:
+        if (context["profile"] == "go-tool" and context["valid"]
+                and p[:2] in (("verify", "workspace-archive"), ("output", "workspace-archive"), ("verify", "archive"))):
+            return out("D", "go_archive_state", "归档状态", "恢复关系与历史记录", "不可推断", "核对回执和恢复映射")
+        if any(part == "manual-cleanup" or part.startswith(("manual-cleanup-", ".workspace-archive-"))
+               or part in ("workspace-archive", "_receipts", "receipts") for part in full):
+            return out("D", "archive_controls", "归档与清理控制资料", "绑定、回执和恢复依赖", "不可推断", "保留至独立核验和恢复义务结束")
+        if any(part in ("gpupersistentcache", "session storage", "service worker")
+               or part.startswith("receiver-selfcheck-") for part in full):
+            return out("D", "protected_session_state", "保留的会话状态", "持久数据或受保护的验收目录", "不可推断", "不得按普通缓存处理")
+        if (any(part in full for part in (".local", "_workspace-archive-state", "go-tool-session-build-archive-runtime"))
+                or name.endswith(".dpapi") or name == "coordination.lock"):
+            return out("D", "project_local_state", "本机保留资料", "工具、绑定、控制或唯一证据", "不可推断", "保留并核对用途")
+        if p[:2] == ("output", "skills") or p[:1] == ("tests",) or p[:4] == ("code", "client", "minibattle", "tests"):
+            return out("D", "maintained_inputs", "正式测试或运行工具", "维护输入与关联依赖", "不可推断", "检查调用方和版本管理")
+        if context["profile"] == "education_project" and (p[:2] == ("verify", "gewu-3d") or
+                p[:1] in (("gewu-3d",), ("deliverables",), ("design",), ("docs",), ("prototypes",), ("tools",))):
+            return out("D", "education_inputs", "正式工程或历史测试输入", "交付或复现所需", "不可推断", "迁移前核对源路径和引用")
     if name.endswith((".py", ".ps1", ".sh", ".bat", ".cmd", ".js", ".mjs", ".cjs", ".ts", ".go", ".tsx", ".jsx")):
         return out("D", "protected_script", "脚本或源码", "可能不可再生", "未知", "确认所有者与依赖")
     if any(part in ("data", "userdata", "user-data", "config", "configs") for part in p) or name.endswith((".sqlite", ".sqlite-wal", ".sqlite-shm", ".sqlite-journal", ".db", ".db-wal", ".db-shm")):
@@ -119,9 +139,35 @@ def classify(row, context):
     if not context["valid"]:
         return out("E", "unknown_source", "未知来源", "来源不匹配项目", "未知", "确认来源")
     profile = context["profile"]
+    if profile in _PROJECTS:
+        task_name = r"session-[a-z0-9][a-z0-9_-]{0,95}"
+        archived = ((profile == "mini-game" and p[:2] == ("resource", "verify")
+                     and len(p) > 3 and re.fullmatch("archived-" + task_name, p[2])) or
+                    (profile != "mini-game" and len(p) > 3 and p[0] in ("output", "verify")
+                     and p[1] == "archived" and re.fullmatch(task_name, p[2])))
+        if archived and kind == "file":
+            cache_path = "/".join(p[3:])
+            go_cache = (profile == "go-tool" and re.fullmatch(
+                r"(?:go-cache|gocache|cache)/([a-f0-9]{2})/\1[a-f0-9]{62}-[ad]", cache_path))
+            browser_cache = re.fullmatch(
+                r"(?:default/(?:cache/cache_data|gpucache|dawngraphitecache|dawnwebgpucache)|shadercache|grshadercache)/"
+                r"(?:[a-f0-9]{16}_[0-2s]|index|index-dir/the-real-index|data_[0-9]+|f_[a-f0-9]+)", cache_path)
+            if go_cache or browser_cache:
+                return out("B", "archived_task_cache", "已归档任务中的缓存形态", "仍需核对归属和恢复关系",
+                           "需对应程序和输入", "确认任务已结束、未被 Git 管理、无恢复义务及其他清单交集，独立核对后由用户手动处理")
+        if (profile != "mini-game" and kind == "directory" and len(p) == 3
+                and p[0] in ("verify", "output") and p[1] in ("active", "archived")
+                and re.fullmatch(task_name, p[2])):
+            return out("B", "task_" + p[1], "任务输出", "名称不证明归属或可清理性", "需验证", "核对使用状态、唯一材料和任务边界")
+        if (profile == "mini-game" and p[:2] == ("resource", "verify") and len(p) == 3
+                and kind == "directory" and re.fullmatch(r"(?:archived-)?" + task_name, p[2])):
+            state = "archived" if p[2].startswith("archived-") else "active"
+            return out("B", "task_" + state, "验收任务", "可能有唯一证据", "需验证", "核对任务及保护项")
+    if profile == "education_project" and p[:1] in (("verify",), ("output",)):
+        return out("C", "education_evidence", "历史验收或运行输出", "可能包含唯一资料", "不可推断", "按任务核对正式输入和证据")
     if profile == "go-tool":
-        if _inside(p, ("verify", "workspace-archive")) or _inside(p, ("output", "workspace-archive")) or _inside(p, ("verify", "archive")):
-            return out("D", "go_archive_state", "归档状态", "恢复关系与历史记录", "不可推断", "核对回执和恢复映射")
+        if p[:2] == ("output", "independent") and independent_build_candidate(row, context):
+            return out("B", "go_private_build_product", "独立构建候选", "可能仍在使用", "需证明", "核对批次绑定与可再生性")
         if len(p) >= 3 and p[:2] in (("verify", "test-runs"), ("output", "test-runs")):
             run = p[2]
             def iskind(path, k):

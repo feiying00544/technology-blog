@@ -6,6 +6,8 @@ Review the current or a precisely selected session, prepare a recoverable archiv
 
 ## Scope and evidence
 
+Use this recovery workflow for valuable material and historical selections. For an approved, disposable new task directory use [Closing a session](../SKILL.md#closing-a-session) instead. Do not register the same output in both routes. Separate a project's historical state from a new active control root. A relocated receipt keeps its old bindings and cannot initialize a fresh lock domain.
+
 - Default to the current conversation. For another one, require the user's exact thread ID or URL. Include child tasks only when the selected conversation establishes their direct parent/task relationship; verify their actual outputs from scoped commands and files, not just a handoff or an old exclusion list.
 - A different session mentioned as provenance or in a handoff is not automatically in scope. Ask the user to select it before collecting its outputs. Topic similarity, date proximity, shared repository, or agent name is insufficient.
 - Read only the selected conversation, confirmed child tasks, and minimum artifact excerpts needed. Do not search all session logs or copy transcript content into manifests, receipts, or project docs. Keep unavailable and ambiguous facts `unknown`.

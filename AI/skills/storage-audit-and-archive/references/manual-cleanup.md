@@ -4,6 +4,10 @@ Use this optional workflow after a storage audit produces an exact per-file manu
 
 ## Session handling
 
+The go-tool desktop workbench's **Codex 存储清理** view lists registered batches through `build/manual_cleanup.py --list-batches-json`. The user selects the exact reviewed batch and launches the original terminal through `workbench/desktop/LaunchCleanup.ps1`. Only the user may give the interactive confirmation. Do not launch the terminal on the user's behalf.
+
+The file helper restricts eligible roots and protects repository paths. A date-suffixed folder, an in-project `archived` task, a size estimate or a successful directory rename does not imply eligibility. Check the selected helper's current contract. Leave unsupported and mixed roots out of the manual queue. Do not rename a folder to evade an eligibility check, authorize a drive-wide temp root or re-register completed batches.
+
 - Review each file's purpose, keeper, rebuild basis and recovery loss. Protect credentials, active data, receipts, evidence and unverified files.
 - Select the exact list produced or explicitly selected in the current main session. Never choose a list by global recency. A sub-agent must receive the main session identity explicitly.
 - When the user authorizes automatic association and the project permits it, the session runs register for that list and its independently retained digest. The supervisor independently reviews the binding, then the authorized session runs seal and the read-only preview. The user need not enter these commands. Registration and sealing do not authorize deletion.
@@ -12,6 +16,15 @@ Use this optional workflow after a storage audit produces an exact per-file manu
 - If there are no candidates, the task is read-only, the environment is unsupported, or registration would cross an unauthorized workspace boundary, report the findings without creating state. Preserve separate batches, receipts and recovery evidence.
 
 The legacy file `--execute` entry requires a separately saved file pin, an externally reviewed binding digest and interactive terminal confirmation. Provide the single manual command to the user. Old records without a pin remain eligible for applicable read-only verification, which grants no execution permission.
+
+## Retiring historical archive payloads
+
+Classify an existing batch once, using the current inventory and its original control records. Keep this assessment in the conversation. A file manifest, reviewed binding and independent pin are operational controls for an authorized manual batch. They are retained until the associated verification and recovery obligations end. A standalone audit creates none of them.
+
+1. Identify the exact archive root, batch and current endpoints. Reconcile original approvals, consumption records, both journals, results, later continuations, restore maps and previous cleanup receipts when present. Match records by scope and digest. A missing result cannot be inferred from current target contents. Keep incomplete or disputed transactions frozen. Never replay an old approval, manufacture a receipt or create a second active lock domain.
+2. Exclude tracked or unique work, active writers, unreadable or linked entries, unknown items, controls, required evidence, credentials and files needed by other batches. Verify replacement copies and their references independently. Preserve the original control records even after retiring payloads. When retirement ends a supported recovery or comparison, record the specific authorization and loss in the existing batch description.
+3. For approved disposable subsets, use only the helper's supported project and archive paths. A cache additionally needs a known producer, an inactive owner and a matching file layout. Exclude browser profile parents, storage databases and persistent caches. Do not use a date pattern or a project-wide exception. Split only at disjoint roots, within the manifest, binding and future receipt limits. Count each file identity once and report logical size and estimated allocation separately.
+4. Bind only new eligible files. Reuse unchanged bindings and pins, leaving changed or interrupted selections out of the ready list. The user selects and confirms each batch. Reconcile the manual receipts before classifying payloads as retired. A later run must preserve verified outcomes and skip completed items.
 
 ## Local helper
 
@@ -53,3 +66,7 @@ python -I -B <verified-helper> --verify --session <main-session> --batch <batch-
 - Re-review only entries affected by a material evidence or scope change. Preserve prior decisions and receipts. A retained or protected item stays so until its applicable decision is explicitly withdrawn or superseded; a new review does not make it a candidate.
 
 Never run `--manual`, `--execute`, the interactive menu or its confirmation on the user's behalf. Do not register or seal during a read-only verification. If verification is blocked or its evidence is incomplete, report the unresolved items without changing records.
+
+## Current formal boundary
+
+The deployed Python 3.14.7 `python-formal-v1` workbench capability provides a read-only photo preview. Photo execution is disabled. The Go storage modules are retired and must not be started as fallback. Preserve old independently signed records and original control paths. The active historical domain does not authorize a cleanup. Only the user may confirm an authorized execution. Review exact scope and capability independently before any action. No real cleanup was performed.

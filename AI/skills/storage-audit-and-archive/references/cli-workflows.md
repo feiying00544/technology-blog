@@ -1,16 +1,22 @@
+> **Historical compatibility only.** Go CLI commands and runtime setup below describe retained legacy protocols only. Do not prepare a dedicated runtime or use old F: paths for current writes. Current tasks use shared Python CLI; `run` requires `--owned-rebuildable`, supports `--wait-seconds` 1–86400 (default 60), waits only for this invocation's producer, and never kills or resumes it after timeout.
+
 # CLI workflows
+
+> Current entry points are under `AI/tools/storage/`. Query `cli.py` and `disk_cli.py` capabilities before use. `formal_cli.py --help` describes read-only inspection. The deployed `python-formal-v1` workbench photo bridge supports read-only preview. `formal_service.py` remains gated and photo execution is disabled. The Go commands below document retired contracts only. Manual deletion remains the user's responsibility.
 
 Run commands only after resolving the compatible `go-tool.exe` as described in [Go tool compatibility](go-tool-compatibility.md) and checking both families with capabilities. Use one absolute executable path throughout a workflow. Placeholder paths and IDs below must be replaced with paths and identifiers the user has selected or that actual capabilities/manifests report.
 
+Both examples resolve tools from technology-blog. Supply the actual source, destination and state roots separately. Verify both pins in the compatibility reference and both capability families before operating.
+
 ## Standalone read-only target scan
 
-The go-tool workspace runtime keeps `diskCleanerTargets.json` under `output/skills/storage-audit-and-archive/assets/`. It is a portable strategy input with Windows environment-variable paths, not a machine-specific inventory and not permission to delete. The CLI does not load `gameConfig`.
+From the verified technology-blog root, read the tracked `diskCleanerTargets.json` under `AI/skills/storage-audit-and-archive/assets/`. It is a portable strategy input with Windows environment-variable paths, not a machine-specific inventory and not permission to delete. The CLI does not load `gameConfig`.
 
 ```powershell
 $repoRoot = (Resolve-Path '.').Path
-$runtimeRoot = Join-Path $repoRoot 'output\skills\storage-audit-and-archive'
-$toolPath = Join-Path $runtimeRoot 'bin\1.5.0\go-tool.exe'
-$targetPath = Join-Path $runtimeRoot 'assets\diskCleanerTargets.json'
+$runtimeRoot = Join-Path $repoRoot 'AI\.local\runtime\storage-audit-and-archive'
+$toolPath = Join-Path $runtimeRoot '1.5.0\go-tool.exe'
+$targetPath = Join-Path $repoRoot 'AI\skills\storage-audit-and-archive\assets\diskCleanerTargets.json'
 if ((Get-FileHash -Algorithm SHA256 -LiteralPath $toolPath).Hash.ToLowerInvariant() -ne '11466868355aa16a412b9f0d6d4bfedbe19c7eba8b4993a9fc3ae43af1397ce6') { throw 'Unexpected go-tool runtime' }
 & $toolPath disk-cleaner capabilities --json
 & $toolPath disk-cleaner scan --targets $targetPath --json
@@ -35,8 +41,8 @@ The default import mode is `reconcile-only`. A read-only inventory or draft must
 
 ```powershell
 $repoRoot = (Resolve-Path '.').Path
-$runtimeRoot = Join-Path $repoRoot 'output\skills\storage-audit-and-archive'
-$toolPath = Join-Path $runtimeRoot 'bin\1.5.0\go-tool.exe'
+$runtimeRoot = Join-Path $repoRoot 'AI\.local\runtime\storage-audit-and-archive'
+$toolPath = Join-Path $runtimeRoot '1.5.0\go-tool.exe'
 $stateRoot = '<independently-verified-state-root>'
 & $toolPath disk-cleaner capabilities --json
 & $toolPath archive capabilities --json
@@ -96,9 +102,9 @@ For a successful, idle independent run before `finish`, use the direct ordinary 
 
 The CLI contract is `python -I -B build/independent_build.py build [--session SESSION]`; run operations are `inspect --run-dir PATH`, `finish --run-dir PATH`, and `review --run-dir PATH`. Each successful operation writes one UTF-8 JSON line to stdout. The common fields are `schema: 1`, `operation`, `state`, `run_dir`, `session`, and `run_id`. Build and active inspect also report `exe_sha256`. Finish and review of a finished run report `inventory_path`, `csv_path`, `csv_sha256`, `candidate_count`, and `candidate_bytes`. `review --session SESSION` reports `schema`, `operation`, `session`, and `batches`; each batch reports `run_dir`, `run_id`, `state` (`active`, `finished`, `error`, `archived_default`, `partial`, `conflict`, or `changed`), and validation results. For an unfinished run with the canonical direct destination, review is read-only and returns only the direct state without entries; a noncanonical historical target must be explicitly selected in the workbench for review. An error batch includes an `error` value. An empty session returns an empty batch list. Failed commands exit nonzero and print one JSON error line on stderr without stdout output. Select the current batch explicitly and use its CSV only after `review --run-dir PATH` confirms `state: finished`.
 
-Its run layout and candidate handoff are:
+The following layout applies to new runs with the project-local implementation. Historical F:\tmp runs require explicit selection using their original identity. Do not copy proofs or redirect a bound plan. Check the selected runtime supports the project-local layout before any operation. The regular Skill 1.5.0 binary cannot execute Direct.
 
-1. Each explicit run lives at `F:\tmp\go-tool-session-build-<session>\wb-<32-hex-random>`. The local module download proxy at `F:\code\go\pkg\mod\cache\download` is read-only; Go caches and temporary compiler output are private to that run. The offline toolchain is fixed at `C:\Program Files\Go` and must match the `go` version in the repository's `go.work`. The current write estimate is 3 GiB. C: and the target volume must each stay above `max(10 GiB, 2 × estimated write)`; warnings apply below 30 GiB on C: and 20 GiB on F:.
+1. Each explicit run lives at `<go-tool>\output\independent\go-tool-session-build-<session>\wb-<32-hex-random>`. The local module download proxy at `F:\code\go\pkg\mod\cache\download` is read-only; Go caches and temporary compiler output are private to that run. The offline toolchain is fixed at `C:\Program Files\Go` and must match the `go` version in the repository's `go.work`. The current write estimate is 3 GiB. C: and the target volume must each stay above `max(10 GiB, 2 × estimated write)`; warnings apply below 30 GiB on C: and 20 GiB on F:.
 2. Use only the run explicitly selected in the workbench. Previously created active runs can be selected and inspected before finishing. Legacy temporary experiment directories and standalone executables are not trusted runs. After the application and its service stop, finish that run only when entering the revision-2 or formal-recovery flow; those flows then read-only review its state, inventory path, CSV path, and candidate count. Direct ordinary archive can select a successful idle run before finish. Current-user DPAPI binding does not defend against malicious processes running as the same user. The run summary and CSV are evidence for review, not an approval or proof that every listed file is disposable. A session review containing any `error` batch is incomplete, even if the command exits successfully.
 3. Set `sourceRoot` to the exact selected `wb-<32-hex-random>` directory. Keep candidate paths relative to this directory. The generated CSV contains inventoried ordinary files, including the executable, private caches, and logs. It is not a pre-approved shortlist. Inspect the finished run and confirm each candidate's current size, SHA-256, regeneration path, and lack of active use. Protect shared cache/proxy inputs, control records, and retained recovery evidence. Private per-run caches can be considered individually when their regeneration and restore costs are understood. Exclude active, protected, unknown, and unreviewed files. Do not promote the whole run automatically.
 4. If every generated CSV row is approved, use `archive-candidates.csv` directly. If some rows are excluded, prepare a reviewed subset that preserves the approved rows and records exclusions separately. Do not hand-recreate the entire CSV. Preserve UTF-8 and the exact `source_relative_path,bytes,sha256,reason` columns. Verify `bytes` as a non-negative integer and `sha256` as 64 hexadecimal characters. The destination must be a verified path on F: for the F: source. Establish `stateRoot` independently and preserve the single active control-root rules.
@@ -106,11 +112,13 @@ Its run layout and candidate handoff are:
 
 Never choose a global newest run or infer a batch from timestamps. The run selection, CSV, reconciliation, and dry-run do not authorize movement. Do not automatically import, move, resume, restore, or delete files.
 
-## Ordinary independent-build archive (Windows 1.7.0, contract revision 2; finished-source route)
+## Historical Go ordinary independent-build archive (Windows 1.7.0, revision 2; compatibility only)
+
+This section is retained for existing revision 2 records and an explicitly selected, already verified compatible legacy CLI. Do not prepare a runtime or treat the historical payload paths as current write targets. It does not represent acceptance of replacement important-item movement or formal recovery.
 
 First use a separately selected active runtime batch and a different finished source batch in the workbench. The caller validates protected receipt, EXE SHA-256, lease and required capabilities from both CLIs. Never use a bare executable or global latest. The selected runtime must report ordinaryArchive schemaVersion 1, contractRevision 2, sourceExecutableGuard=true, selectedContentHash=true, unselectedMetadataOnly=true, directoryHandleGuard=true, and singleOversizeEntry=true. Runtime 1.5/1.6 is not eligible. Standard build capacity blocks remain in force.
 
-Direct ordinary archive is a separate contract revision 1 route for successful, idle runs before finish. The workbench uses the Python bridge (`inspect`, `endpoints`, `prepare`, `execute`) and Go `archive direct-ordinary` over stdin JSON/stdout JSONL. Internal confirmation values remain in memory/pipes and must not be displayed or persisted. The direct mode accepts at most 100,000 selected items and a 32 MiB request; over-limit selections are refused, with no batch splitting or resume guarantee. It has no persistent selection, log, receipt, progress, digest or action state, and no automatic recovery. For a separate runtime without creating another full build batch and cache, the user can explicitly request “准备或复用归档工具”. `build/independent_archive_direct.py` calls `action=ensure-runtime` with the explicitly selected successful, complete, idle `source_dir`; the dedicated tool is fixed under `F:\tmp\go-tool-session-build-archive-runtime\wb-<stable 32-character lowercase hex derived from repository identity>`. First preparation writes only `out/go-tool.exe` and `archive-runtime.dpapi`, not `marker` / `build`, and performs no Go compilation or cache creation. Its response is `schema: 1`, `operation: ensure-runtime`, `state: ready`, `source_dir`, `runtime_dir`, `created`, `warnings`. The tool is not a complete build, cannot run the local application, and must pass independent lease, replacement protection, SHA-256 and both CLI/Direct capability checks whenever used. Refuse to overwrite it if damaged or incompatible; selecting another complete tool batch remains available. Moving caches within F: does not reclaim F: space. See the canonical Skill section “Direct ordinary mode for successful idle independent builds” and go-tool module documentation.
+Historical direct ordinary archive was a separate contract revision 1 route
 
 The following are child CLI argument shapes used by independent_archive_bridge.py after runtime.open_runtime validates the explicitly selected active tool batch and lease. Do not invoke these child commands directly outside the workbench bridge. Review input and output are absolute paths; output is a new direct child of the existing state root:
 
