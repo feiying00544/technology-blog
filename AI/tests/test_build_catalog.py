@@ -8,9 +8,57 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "tools" / "build_catalog.py"
+sys.path.insert(0, str(SCRIPT.parent))
+import build_catalog
+sys.path.pop(0)
+
+
+class StorageEntryDiscoveryTests(unittest.TestCase):
+    def discover(self, linked=(), outside=()):
+        root = Path("synthetic-repo")
+        ai = root / "AI"
+        common = ai / "tools"
+        storage = common / "storage"
+        entries = [storage / name for name in ("cli.py", "disk_cli.py", "formal_cli.py")]
+        files = {common / "helper.py", *entries, storage / "internal.py"}
+        dirs = {ai, common, storage}
+        with (patch.object(Path, "is_dir", lambda path: path in dirs),
+              patch.object(Path, "is_file", lambda path: path in files),
+              patch.object(Path, "glob", lambda path, pattern: sorted(p for p in files if p.parent == path)),
+              patch.object(build_catalog, "is_link", lambda path: path in linked),
+              patch.object(build_catalog, "within", lambda path, _: path not in outside)):
+            return build_catalog.discover(root, {}, {})
+
+    def test_only_public_storage_entries_are_discovered(self):
+        sources = self.discover()
+        self.assertEqual([source[1] for source in sources],
+                         ["helper.py", "cli.py", "disk_cli.py", "formal_cli.py"])
+        self.assertEqual([source[3].as_posix() for source in sources[1:]],
+                         [f"synthetic-repo/AI/tools/storage/{name}" for name in
+                          ("cli.py", "disk_cli.py", "formal_cli.py")])
+        self.assertTrue(all(source[2] == ["通用"] for source in sources))
+
+    def test_linked_or_outside_storage_paths_are_skipped(self):
+        root = Path("synthetic-repo")
+        ai = root / "AI"
+        common = ai / "tools"
+        storage = common / "storage"
+        for path in (ai, common, storage):
+            with self.subTest(linked=path):
+                self.assertEqual([source[1] for source in self.discover(linked={path})], ["helper.py"])
+        for path in (common, storage):
+            with self.subTest(outside=path):
+                self.assertFalse(any(source[3].parent == storage for source in self.discover(outside={path})))
+        for field in ("linked", "outside"):
+            for name in ("cli.py", "disk_cli.py", "formal_cli.py"):
+                with self.subTest(field=field, name=name):
+                    sources = self.discover(**{field: {storage / name}})
+                    self.assertNotIn(name, [source[1] for source in sources])
+                    self.assertEqual(len(sources), 3)
 
 
 class CatalogTests(unittest.TestCase):

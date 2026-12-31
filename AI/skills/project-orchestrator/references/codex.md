@@ -8,6 +8,6 @@ For authorized delegation, default to `fork_turns="none"` for an independent con
 
 Filter tool results before returning them. Use roughly 2,000 tokens for ordinary output and 4,000 for complex output as soft references. Ordinary handoffs can aim for 500–800 Chinese characters or equivalent. Expand for exceptions or complete review evidence when needed.
 
-At roughly 10 and 20 delegations under the same parent, review scope, duplication, and context pressure. These are checkpoints, not caps. When permitted, keep complete logs and screenshots once locally and reference them. Avoid repeated output and unnecessary cache refreshes while preserving required validation, approvals, and independent review.
+At roughly 10 and 20 delegations under the same parent, review scope, duplication, and context pressure. These are checkpoints, not caps. Keep diagnostics in memory and reference existing results. Preserve required unique evidence at the approved project location. Avoid repeated output and unnecessary cache refreshes while preserving required validation, approvals, and independent review.
 
 These preferences do not establish model availability. Use a fallback only when the applicable rules permit it. If a required model cannot be selected, isolate that work and continue authorized independent steps. Compare the dispatch receipt to the requested role, model and effort.

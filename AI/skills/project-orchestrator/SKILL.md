@@ -28,6 +28,12 @@ Start with the requested outcome. Invoking this skill grants no permission to de
 - For authorized Codex delegation, prefer a concise independent context. Reuse a follow-up for the same role and task when appropriate. Start a fresh context for independent review, contamination, or a different task. Follow the host reference for output guidance and checkpoints.
 - Do not generalize temporary, date-scoped exceptions into standing rules or save them in reusable project guidance.
 
+## Closeout
+
+Before writing, assign the owner and disposition of each output. Keep controllable scratch under the project's approved task path with process-local temp settings. Separate maintained tests, runtime tools, unique evidence and recovery state from disposable outputs. Do not store project artifacts in host temp or visualization folders.
+
+Close out in the current checkout. Reuse matching verification and existing selections. Do not create branches, worktrees, isolated builds, persistent logs or summary files to close a session. If a required check is missing, mark that layer pending and handle authorized verification separately. A busy resource blocks only its dependent operation. Do not poll indefinitely or remove a lock. Account for ignored artifacts as well as Git changes. An unchanged repeat creates no new batch or output.
+
 ## Handoff
 
 Report task ownership, completed work, evidence, unresolved items, and the next concrete action. Keep claims tied to the current workspace state; do not infer that a change belongs to this task without an applicable starting snapshot or explicit user confirmation.

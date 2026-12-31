@@ -10,7 +10,7 @@
 | --- | --- |
 | [project-orchestrator](skills/project-orchestrator/SKILL.md) | 跨项目规划和规则核对。主代理可独立处理允许的工作，只有用户明确授权本轮委派时才协调子代理。 |
 | [overnight-run](skills/overnight-run/SKILL.md) | 制订夜间方案或执行已授权任务。开跑前集中澄清，运行中隔离受阻步骤，完成其余工作和验证，不暂存、不提交、不推送。 |
-| [scoped-commit](skills/scoped-commit/SKILL.md) | 统一拟稿与提交，兼容[可选 Claude Hook](skills/scoped-commit/README.md)。默认排除测试和验收文件。仅在用户明确要求纳入并确认范围后才提交这些文件。若排除项已暂存，保留原暂存并暂停提交。 |
+| [scoped-commit](skills/scoped-commit/SKILL.md) | 统一拟稿与提交，兼容[可选 Claude Hook](skills/scoped-commit/README.md)。随功能审查长期测试、策略和必要夹具，默认排除临时测试和验收产物。确认具体范围后才提交。若排除项已暂存，保留原暂存并暂停提交。 |
 | [task-handoff](skills/task-handoff/SKILL.md) | 暂停、转交或续做已有任务，先核对当前状态与证据。 |
 | [delivery-verification](skills/delivery-verification/SKILL.md) | 按变更范围选择本地验证，并区分不同验收层级。 |
 | [visual-design-review](skills/visual-design-review/SKILL.md) | 支持只读评审、实施前概念审批和实现复核。像素差异只作检查信号。 |
@@ -19,7 +19,7 @@
 | [ai-video-character-boards](skills/ai-video-character-boards/SKILL.md) | AI 视频 02 · 制作面部板和无头服装板，支持总览板与局部修订。 |
 | [ai-video-storyboard](skills/ai-video-storyboard/SKILL.md) | AI 视频 03 · 编排连续镜头、制作遮脸首帧、校验分段和全片提示词。 |
 | [asset-workflow](skills/asset-workflow/SKILL.md) | 跟踪素材来源、修订版本、显式引用、交付验收，并把候选交给单独的归档审查。 |
-| [storage-audit-and-archive](skills/storage-audit-and-archive/SKILL.md) | 按明确范围和完整清单审查存储与归档候选；报告不执行移动或删除。 |
+| [storage-audit-and-archive](skills/storage-audit-and-archive/SKILL.md) | 只读分类与恢复核对。已获准且独占、停用、可丢弃的新任务目录可用 [archive_task.py](tools/archive_task.py) 同卷改名，历史混合资料单独处理。 |
 | [data-change-review](skills/data-change-review/SKILL.md) | 复核键控 CSV/JSON 差异；应用前重新绑定审批报告，不自动导入。 |
 | [code-review](skills/code-review/SKILL.md) | 按指定范围评审 Git 或 Perforce 变更。 |
 | [dev-language-polisher](skills/dev-language-polisher/USAGE.md) | 翻译和润色开发沟通文本。 |
@@ -111,13 +111,15 @@ python -B AI\tools\storage_inspector.py $root --manifest $manifest --verify $sto
 
 `asset_inspector.py` 退出码 `0/1/2` 分别表示扫描完成、发现清单问题、输入无效或扫描不完整。`storage_inspector.py` 退出码 `0/1/2/4` 分别表示扫描完成、发现清单或 policy 问题、输入无效或覆盖不完整、`--verify` 不匹配；即使为 `0` 也要检查 `candidate_blockers`，因为没有 manifest 时可完成元数据扫描但不会产生候选。
 
-`storage_inspector.py` 默认仅读取文件元数据；只在确有需要且选定具体范围时传重复的 `--hash-scope REL`。`--policy` 可列出 root-relative `protect` 和 `exclude` 路径；被跳过的范围会阻断候选输出。`--verify` 严格比较重算结果和文件身份、大小与修改时间；未指定 `--hash-scope` 时不验证文件内容，也不保证抵御同用户的恶意并发替换。它不是密码学签名或移动授权。报告含本机路径、文件名、元数据与输入摘要，按敏感信息处理。工具只报告逻辑大小，不估算可回收空间，也不会移动、归档或删除文件。
+`storage_inspector.py` 是旧版资产清单审查入口，继续按其原契约使用。当前磁盘盘点和普通新任务流程由 `tools/storage/` 下共享 Python CLI 提供，不依赖 go-tool。运行入口前读取 `capabilities`，以返回值为准判断命令、限制和读写能力；`disk_cli.py` 为只读，`formal_cli.py` 目前仅提供只读观察，重要材料移动与正式恢复尚未迁移完成。
+
+普通新任务 CLI 的 `run`、`list`、`manual` 状态绑定在 `<project>/.local/archive/ordinary-session-v1/`，每批仅保留最小独立身份签署。`run` 要求 `--owned-rebuildable`，只对本次新建任务启动 producer；`--wait-seconds` 默认 60 秒，可设 1–86400 秒，只等待本次启动的 producer。超时不杀进程、不续作；不得对已有会话启动 producer，也不得在收尾阶段重跑。`manual` 对选定批次只进行一次用户确认，不生成逐文件回执，也不执行 fsync。忽略规则本身不能作为可清理依据。既有 `archive_task.py` 仅处理明确获准、已知可再生且独占的一个目录，做同卷一次重命名，不登记、不预演、不授权删除，也不自动纳入普通清理。
 
 `storage_inspector.py --v2 scan` 提供多根、分卷报告的可续扫元数据清单；使用前先读 [V2 storage review](skills/storage-audit-and-archive/references/storage-review.md)。V2 必须显式提供所有源根和每卷一个已存在空报告目录，报告目录与源分离并位于对应物理卷。partial checkpoint 续扫会重验已覆盖前缀，且要求重新提供完整源集与每卷旧报告；新输出报告仍完整重写，因此会增加枚举时间和报告空间。可用 `--max-entries` 或正有限数 `--max-seconds` 限制单次新增枚举行数或软预算；时间到达不会打断单次 I/O、前缀重验、末尾身份复验或报告写入。V2 verify 仅检查报告完整性与内部摘要。V2 inventory-compare 只比较完整报告中的文件路径、身份和逻辑大小；usage、保留要求与归属仍为 unknown，缺失不代表已归档。V2 incremental 通过 `--previous`、`--current` 和精确 `--root` 对比两份已验证清单；可选 `--hash-file ROOT_ID=RELATIVE_PATH` 只哈希显式文件，并受总字节预算限制，`--hash-cache` 仅在前一清单摘要、policy、source set、文件 identity 与完整回执均匹配时复用摘要。输出须完整消费并核对 footer；partial 不代表未显示项 unchanged。工具不移动或删除文件。V2 classify 可在清单验证后用可重复的 `--profile ROOT_ID=PROFILE` 绑定 profile；未指定的来源默认为 generic。可选绑定 `--repo` 与重复的 `--protect`；输出 A-E 人工审查分类。未提供仓库时 Git 状态为 unverified；源扫描不完整、未采集项或变更，以及显式仓库无法核实，均使结果为 partial 且退出码为 2。分类不产生执行授权。
 
 增量复核优先复用范围、策略与身份匹配的有效证据，正式归档仍须重新核对端点和审批。按需查阅[增量复核](skills/storage-audit-and-archive/references/incremental-review.md)、[会话历史复核](skills/storage-audit-and-archive/references/codex-history-review.md)、[批次决策](skills/storage-audit-and-archive/references/batch-decisions.md)、[Windows 存储](skills/storage-audit-and-archive/references/windows-storage.md)和[盘点开销](skills/storage-audit-and-archive/references/inventory-overhead.md)。go-tool 历史记录见[专门参考](skills/storage-audit-and-archive/references/go-tool-test-storage.md)，人工清理的文件与目录计划、独立签署和只读验收见[人工清理](skills/storage-audit-and-archive/references/manual-cleanup.md)。
 
-归档候选按实际源卷分组，每卷分别核对源根、同卷目标根及清单、预演、审批摘要、回执和恢复记录。控制根从授权范围或正式记录独立核实，可沿用单一有效控制根。Windows 可建议 `<源卷根>\tmp\<项目>-archive\<批次>\`，但须验证真实卷及普通非重解析祖先。无合规同卷目标时停止。ZIP 仅可作为单独授权的备份，不算正式归档或释放源容量。详见[会话归档审查](skills/storage-audit-and-archive/references/session-archive.md)。
+正式历史记录与普通任务分别处理。共享 Python `formal_cli.py` 用于历史控制只读检查，已部署的 `python-formal-v1` 工作台照片能力仅开放只读预览，产品写入未开放。新会话先核对部署能力及 history_loader、history_guard、history_admission 的独立 pin 和 ACL；活动域按本机实际状态判断，不恢复旧根或重签。旧 Go CLI 已退役，外部历史路径不作为当前写入指引。
 
 ## 数据变更审查
 
@@ -205,12 +207,14 @@ python -B $tool check --home $emptyHome --project $project --maintenance-source 
 - [`tools/runtime_manager.py`](tools/runtime_manager.py)：Windows 本地 broker；保管 DPAPI 保护的进程控制记录，只持有并停止直接进程。
 - [`tools/data_diff.py`](tools/data_diff.py)：只读比较键控 CSV/JSON 行，输出差异类别及行/列摘要，并可用先前报告复核输入未变。
 - [`tools/asset_inspector.py`](tools/asset_inspector.py)：清点显式素材根目录中的受支持媒体，核对 manifest 路径、引用和正式版本；不决定质量、版权或审批。
-- [`tools/storage_inspector.py`](tools/storage_inspector.py)：复核显式根目录、完整资产 manifest 与可选 policy；默认只读元数据，输出人工复核候选，不执行归档或删除。它与 `asset_inspector.py` 共用清单解析模块，两个文件须保持在同一 `tools` 目录。
+- [`tools/storage/`](tools/storage/)：共享 Python 磁盘盘点与普通新任务 CLI。先查询各入口的 `capabilities`；`disk_cli.py` 只读，`formal_cli.py` 当前只读。不得把历史 Go-backed 路径当作自动 fallback。
+- [`tools/archive_task.py`](tools/archive_task.py)：对已明确授权的单个独占可再生任务目录做一次同卷 rename；不登记、不删除，不从 ignore 状态推断候选。
+- [`tools/storage_inspector.py`](tools/storage_inspector.py)：旧版素材资产 manifest 审查工具，与 `asset_inspector.py` 共用清单解析模块，继续用于既有资产清单契约。
 - [`tools/storage_receipt_review.py`](tools/storage_receipt_review.py)：按显式输入核对历史归档 receipt 与 manifest-members 映射；不访问记录端点、不证明当前状态、不授权操作。输入含敏感路径元数据，必须按边界与上限处理。
 
 视觉比较的 JSON 报告和 PNG 差异图分别新建；若第二个输出失败，第一个已写出的文件不会保证撤回。重复运行请指定新的输出路径。
 
-需要保存快照或验证收据时，使用工具的 `--output` 参数写入仓库外的新文件。报告只含元数据，但可能包含仓库路径和文件名；按敏感信息处理。不要用 PowerShell `>` 导出 JSON。Runner 返回非零退出码时，先看 JSON 的 `status`：可能是 `skipped`、`timeout`、`failed` 或未执行错误；runner 不保留原始日志，不能只凭退出码断定原因。
+默认在内存中查看结果。确需文件时，在项目允许且不与检查对象重叠的位置使用 `--output`，不覆盖已有文件。报告只含元数据，但可能包含仓库路径和文件名；按敏感信息处理。不要用 PowerShell `>` 导出 JSON。Runner 返回非零退出码时，先看 JSON 的 `status`：可能是 `skipped`、`timeout`、`failed` 或未执行错误；runner 不保留原始日志，不能只凭退出码断定原因。
 
 ## 本地检查
 

@@ -594,9 +594,9 @@
     ]
   },
   "storage_inspector.py": {
-    "title": "存储范围与归档候选审查",
+    "title": "旧版资产清单存储审查",
     "category": "工具管理",
-    "summary": "按完整 root-relative 清单核对本地文件元数据、版本关系与引用，仅报告人工复核候选和阻断项。",
+    "summary": "按既有完整 root-relative 资产清单核对本地文件元数据、版本关系与引用，仅报告人工复核候选和阻断项；普通新任务使用 tools/storage/ CLI。",
     "keywords": [
       "存储审查",
       "归档候选",
@@ -611,7 +611,7 @@
       "可提供只含 root-relative protect/exclude 数组的 UTF-8 policy；只在确有需要时重复指定 --hash-scope REL，默认不读取文件内容计算哈希。",
       "查看 status、candidate_blockers、manifest_issues、policy_issues、review_candidates 和扫描文件清单；有阻断项时不使用候选结果。",
       "审批前用相同 ROOT、manifest、policy、hash-scope 和 --verify 重算；之后仍需独立核对引用、保留版本、keeper、恢复流程与精确归档计划。",
-      "V2 classify：先有已验证的 V2 manifest；可用重复 --profile ROOT_ID=PROFILE 绑定来源，允许 go-tool、mini-game、codex、chatgpt、generic，未显式映射的来源使用 generic。可选 --repo ROOT_ID=ABSOLUTE_PATH 绑定 Git worktree，并重复 --protect ROOT_ID=RELATIVE_PATH 保护路径。",
+      "V2 classify：先有已验证的 V2 manifest；可用重复 --profile ROOT_ID=PROFILE 绑定来源，允许 go-tool、mini-game、education_project、codex、chatgpt、generic，未显式映射的来源使用 generic。可选 --repo ROOT_ID=ABSOLUTE_PATH 绑定 Git worktree，并重复 --protect ROOT_ID=RELATIVE_PATH 保护路径。",
       "分类摘要 status 为 complete 或 partial；源扫描不完整、未采集项、changes 或显式 --repo 无法核实时为 partial 且退出码 2。未传 --repo 时 git_state 为 unverified。分类只用于人工审查，不构成操作授权。"
     ],
     "examples": [
@@ -667,6 +667,66 @@
       "storage_profiles.py",
       "storage_git_guard.py"
     ]
+  },
+  "cli.py": {
+    "title": "普通任务存储 CLI",
+    "category": "工具管理",
+    "summary": "在项目内创建并管理普通新任务会话；仅短任务产物可在明确授权下执行同卷归档。",
+    "keywords": ["普通任务", "会话", "归档", "Python CLI"],
+    "usage": [
+      "先运行 capabilities，只依据返回的 schema、state 和 ordinary_sessions 判断此入口是否可用。能力可用不代表任何候选获准执行。",
+      "run 仅为本次新建短任务启动用户明确选择的 producer，必需 --owned-rebuildable。go-tool 与 education_project 可使用 verify 或 output，MiniBattle 仅可使用 resource/verify。",
+      "--wait-seconds 默认 60，范围 1–86400。它只等待本次 producer，超时不终止、不自动续跑，也不对已有会话启动构建。",
+      "list 只列出显式 project root 下可识别的普通会话；manual 对精确选中的批次只要求一次用户确认，不生成逐文件回执，也不 fsync。"
+    ],
+    "examples": [{"label": "新建已授权短任务会话", "text": "python -I -B AI/tools/storage/cli.py run --project-root '<absolute-project-root>' --area output --task 'session-example-001' --owned-rebuildable --wait-seconds 60 -- '<absolute-producer>' '<arg>'"}],
+    "notes": [
+      "每批只在 <project>/.local/archive/ordinary-session-v1/ 保存最小独立身份签署。ignore 状态不证明文件可删。",
+      "该路径不用于全量 inventory、旧会话导入、正式恢复或收尾重跑。ordinary CLI 不替代重要材料移动及 formal recovery。",
+      "archive_task.py 是另一项已授权的单目录同卷重命名，不登记、删除或自动并入普通清理。"
+    ],
+    "related": ["storage-audit-and-archive", "archive_task.py"]
+  },
+  "disk_cli.py": {
+    "title": "磁盘只读盘点 CLI",
+    "category": "工具管理",
+    "summary": "按固定策略只读盘点显式 Windows 目标、卷容量与空间估算，不执行归档或删除。",
+    "keywords": ["磁盘", "只读", "空间估算", "Python CLI"],
+    "usage": [
+      "先运行 capabilities，按动态返回值确认 commands、platform 与 readOnly/write flags。",
+      "scan 使用内置固定目标策略；volumes、volume-analysis、estimate 仅提供相应容量或估算，不据此认定文件可清理。",
+      "结果可能为非原子扫描，部分或不可读范围保持未知。estimate 仅查询卷信息并计算，不写入数据；同卷搬移不释放 payload 空间。"
+    ],
+    "examples": [{"label": "查询只读能力", "text": "python -I -B AI/tools/storage/disk_cli.py capabilities"}],
+    "notes": ["readOnly=true、writesFiles=false。此工具不移动、归档或删除文件，也不自动调用 Go CLI。"],
+    "related": ["storage-audit-and-archive", "cli.py"]
+  },
+  "storage_deploy.py": {
+    "title": "照片正式工具部署准备",
+    "category": "工具管理",
+    "summary": "为 python-formal-v1 生成部署计划、独占部署或核验已有运行物。",
+    "keywords": ["照片", "正式部署", "DPAPI", "运行时"],
+    "usage": [
+      "plan 仅生成待独立审查的清单。deploy 和 verify 需要对应计划的 --expected-plan-sha256。",
+      "运行物位于 AI/.local/runtime/python-formal-v1。部署不覆盖现有目录，失败时保留部分输出供审查。"
+    ],
+    "examples": [{"label": "查看部署参数", "text": "python -I -B AI/tools/storage_deploy.py --help"}],
+    "notes": ["部署计划不授予执行权限。凭据由独立授权流程管理，禁止将本机审批指纹写入文档。"],
+    "related": ["storage-audit-and-archive", "formal_cli.py"]
+  },
+  "formal_cli.py": {
+    "title": "历史控制记录只读检查",
+    "category": "工具管理",
+    "summary": "只读检查调用方明确提供的历史归档控制材料，不认证完整性或授权执行。",
+    "keywords": ["历史控制", "只读", "manifest", "恢复观察"],
+    "usage": [
+      "用 --help 查看参数。此入口没有 capabilities 子命令。",
+      "--recovery-observations PATH 与 --recovery-baseline-approval DIGEST 只对照调用方提供的普通、无中断 manifest-files 与 observation。",
+      "该比对不认证 manifest 完整性，不授权归档/恢复，不提供 successor 或 closure，canExecute=false。"
+    ],
+    "examples": [{"label": "查看只读检查参数", "text": "python -I -B AI/tools/storage/formal_cli.py --help"}],
+    "notes": ["只读；无移动或执行接口。重要条目移动和正式恢复尚未由共享 Python 工具替代验收。"],
+    "related": ["storage-audit-and-archive"]
   },
   "storage_receipt_review.py": {
     "title": "历史归档回执核对",
@@ -729,7 +789,6 @@
       "输出为紧凑 JSON；consistent 不代表端点复核、批准或可恢复性，authorization 始终为 none。任何未闭合意图、映射不完整或证据不一致均阻断完成结论。"
     ],
     "related": [
-      "storage-audit-and-archive",
       "storage-audit-and-archive"
     ]
   },
@@ -891,6 +950,18 @@
     "related": [
       "storage_inspector.py"
     ]
+  },
+  "archive_task.py": {
+    "title": "归档单个会话临时目录",
+    "category": "工具管理",
+    "summary": "在 Windows 项目根目录将已授权、独占且停用的可丢弃任务目录同卷改名。无删除、覆盖或复制回退。",
+    "keywords": ["归档", "会话", "临时目录"],
+    "usage": [
+      "限已确认全部内容均可再生的普通任务，不处理历史目录、工作树、独立构建、运行绑定或唯一资料。",
+      "当前目录必须是项目根。指定 --area、--task 和 --archive-owned-disposable 即执行。保留原项目规定的专用归档流程。"
+    ],
+    "notes": ["返回 0 表示本次已改名，1 表示仅观察到目标，2 表示阻塞或需核实端点。无操作日志。"],
+    "related": ["storage-audit-and-archive"]
   },
   "storage_profiles.py": {
     "title": "V2 profile 分类规则",

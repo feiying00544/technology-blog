@@ -408,7 +408,7 @@
   "scoped-commit": {
     "title": "Git 精确提交",
     "category": "代码与版本",
-    "summary": "按确认范围提交，默认排除测试和验收文件，保护已有暂存。",
+    "summary": "随功能审查正式测试和依赖，排除临时产物，保护已有暂存。",
     "keywords": [
       "Git 提交",
       "提交范围",
@@ -418,7 +418,7 @@
     ],
     "usage": [
       "检查分支、暂存与未暂存差异和未跟踪文件，逐块核对混合文件。",
-      "按用途列出默认排除的测试代码、测试数据、验收脚本、清单和验证产物。仅在用户明确要求纳入并确认范围后才提交这些文件。",
+      "核实正式测试、运行器、策略与夹具。列出一次性脚本和运行产物等排除项，检查依赖是否完整。收尾复用有效验收，不新建工作树或编译。",
       "存在起始快照时对比来源；无快照时不推断改动归属，列明拟纳入和排除范围及提交信息。",
       "检查整个暂存区，遇到排除项或未确认的改动就保留原状并暂停。只提交已暂存版本时保留未暂存部分，提交后核对实际差异和剩余工作区。"
     ],
@@ -541,7 +541,7 @@
   "storage-audit-and-archive": {
     "title": "存储清点与归档审查",
     "category": "工具管理",
-    "summary": "对明确选择的本地范围进行只读清点和回执审查，区分正式可恢复归档与完成独立构建的普通归档设计。",
+    "summary": "使用共享 Python CLI 盘点磁盘与管理普通新任务；按实际能力区分只读检查、用户确认和仍未迁移的正式恢复。",
     "keywords": [
       "存储清点",
       "归档审查",
@@ -552,7 +552,8 @@
       "保护范围"
     ],
     "usage": [
-      "先区分 V1 素材 manifest 审查和 V2 多根元数据 inventory；只使用用户明确选择的本地根目录，并把控制文件与报告放在扫描根目录外。",
+      "优先处理一个明确获准、独占的新短任务或普通会话收尾。优先 `cli.py run/list/manual` 与单目录 `archive_task.py` 适用边界，不默认进行 V2 全量 inventory；重要/正式恢复仍 pending。",
+      "普通独占任务目录已获明确授权时直接归档，保留必要端点保护，不重复预演。历史混合材料单独复核。先区分 V1 素材 manifest 审查和 V2 多根元数据 inventory；只使用用户明确选择的本地根目录，并把控制文件与报告放在扫描根目录外。",
       "人工确认 manifest 的 complete:true，列出根目录全部普通文件，并记录已知素材引用；显式选择 hash-scope 才读取对应文件内容计算 SHA-256。",
       "V2 每卷只指定一个已存在空报告目录，单次提供完整源集；partial 续扫时重验旧前缀并为所有卷提供旧报告，输出到新的空目录。",
       "可用 --max-entries 限制新枚举行数，或用正有限数 --max-seconds 设置软预算；计时含旧前缀重验，不能打断单次 I/O、末尾复验或报告写入。",
@@ -561,7 +562,7 @@
       "按真实源卷分别建立同卷目标和批次记录，独立核实有效控制根。核实卷或挂载与非重解析祖先，无合规同卷目标时停止。ZIP 仅为单独授权的备份，不算正式归档或释放容量。",
       "只读审查与比较不构成移动授权；按独立归档流程核对 keeper、恢复路径和精确操作范围。历史回执可用 storage_receipt_review.py 核对输入间一致性，但不访问端点、不证明当前状态或授权操作。",
       "Windows go-tool 1.7.0 ordinary archive contract revision 2 可在能力字段匹配时用于 finished 独立构建批次；当前仅隔离合成根验证，真实 F: 控制根未通过。需显式选择另一个 active 工具批次并确认 ordinary 项；正式或中断批次不得降级。",
-      "V2 classify 可用重复 --profile ROOT_ID=PROFILE 绑定来源；未映射来源默认为 generic。profile 支持 go-tool、mini-game、codex、chatgpt、generic，其他未指定根默认为 generic。可选 --repo 绑定绝对仓库根，--protect 重复指定 root-relative 保护路径。",
+      "V2 classify 可用重复 --profile ROOT_ID=PROFILE 绑定来源；未映射来源默认为 generic。profile 支持 go-tool、mini-game、education_project、codex、chatgpt、generic，其他未指定根默认为 generic。可选 --repo 绑定绝对仓库根，--protect 重复指定 root-relative 保护路径。",
       "复用已验证且范围匹配的增量证据，区分会话产物与历史增长；按批次记录最新明确决定和证据，保护状态未经撤销不得转为候选。"
     ],
     "examples": [
@@ -576,11 +577,14 @@
       "V2 purpose、retention、review 与 usage 不作推断；报告完整性摘要不是签名、文件内容证明、所有权证明、业务验收或操作授权。",
       "缺少 complete:true、未列出的文件、跳过路径、扫描错误、清单冲突或 policy 冲突会阻断候选；无 manifest 时也不产生候选。",
       "旧版缺失 original 声明按未知处理；candidate 还要求同一 asset_id 恰有一个不同 version 的 official、无入链且不是硬链接。complete 是人工声明，不会发现隐式引用。",
-      "报告按敏感信息处理。--verify 不授予移动权限。实际归档需单独批准精确计划摘要，中断或退出码为零时仍要逐项对账源端、目标端和回执。",
+      "报告按敏感信息处理。--verify 不授予移动权限。正式可恢复归档需单独批准精确计划摘要，中断或退出码为零时仍要逐项对账源端、目标端和回执。",
       "classify status 为 complete/partial；不完整扫描、未采集项、变化或显式仓库无法核验均为 partial 且退出码 2。未提供 --repo 时 Git 状态为 unverified。分类不提供执行授权。",
       "Windows 应用数据、缓存、依赖、安全日志和生成物须按所有者及覆盖范围分别审查；盘点开销、预计释放和实际净空间变化分别报告。删除仅由用户在终端手动确认，助手只读验收时核对独立 pin、回执、保留件和目录身份。 文件与空子目录须单独预演并独立签署精确计划；历史已完成文件批次仅回收计划内子目录，保留根和非候选。零候选不创建计划，禁止自动签署最新计划。"
     ],
     "related": [
+      "cli.py",
+      "disk_cli.py",
+      "formal_cli.py",
       "storage_inspector.py",
       "asset-workflow",
       "asset_inspector.py"
@@ -592,11 +596,13 @@
     "scope": "user",
     "requires": {
       "files": [
+        "../../tools/storage/cli.py",
+        "../../tools/storage/disk_cli.py",
+        "../../tools/storage/formal_cli.py",
         "../../tools/storage_inspector.py",
         "../../tools/storage_receipt_review.py"
       ],
       "capabilities": [
-        "go-archive-runtime"
       ]
     }
   },

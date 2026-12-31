@@ -179,6 +179,13 @@ def discover(root, metadata, tools):
         for script in sorted(common.glob("*.py")):
             if script.is_file() and within(script, root):
                 sources.append(("tool", script.name, ["通用"], script))
+        storage = common / "storage"
+        if (not any(is_link(path) for path in (root / "AI", common, storage))
+                and storage.is_dir() and within(storage, root)):
+            for name in ("cli.py", "disk_cli.py", "formal_cli.py"):
+                script = storage / name
+                if not is_link(script) and script.is_file() and within(script, root):
+                    sources.append(("tool", name, ["通用"], script))
     return sources
 
 
