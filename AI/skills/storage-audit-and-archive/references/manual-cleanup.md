@@ -59,3 +59,11 @@ Never run `--manual`, `--execute`, the interactive menu or its confirmation on t
 ## Current formal boundary
 
 The deployed Python 3.14.7 `python-formal-v1` workbench capability provides a read-only photo preview. Photo execution is disabled. The Go storage modules are retired and must not be started as fallback. Preserve old independently signed records and original control paths. The active historical domain does not authorize a cleanup. Only the user may confirm an authorized execution. Review exact scope and capability independently before any action. No real cleanup was performed.
+
+Reviewed source paths require explicit root .gitattributes rules. The original 42 comprised 41 LF files and one CRLF file (go-tool tests/run_worktree_budget.py). Independently compare git cat-file --filters HEAD:<path> with raw working-tree bytes, and inspect check-attr and ls-files --eol. New reviewed sources require explicit rules and independent review. history_exit_review.py provides read-only groundwork only and cannot authorize execution.
+
+Historical recovery obligations require an independent decision for each file. In page 2, 已签批次统一选择, filter by batch name and use the unified preview and user confirmation. These groups contain files only. Exit loses restoration of historical versions to their original paths. Old receipts remain unchanged. Verify disposition separately afterward. No dedicated CLI command is recommended until independently approved.
+
+For the signed historical retirement group, filter 已签批次统一选择 by historical-retirement-25. User confirmation is required. After any deletion, run only the available read-only verification. Signing alone does not mean deletion occurred.
+
+In the unified selection, the main list contains only actionable batches. Completed, blocked and pending verification each have a separate expandable section with counts and reasons. Completed means a complete ordered receipt, without a live endpoint check. Filtered selection selects actionable items only. An empty list does not authorize deletion of all archived material.

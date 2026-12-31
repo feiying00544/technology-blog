@@ -755,7 +755,8 @@ def read_control(path, expected=None, *, list_directories=False):
         guard.close()
 
 
-def load_manifest(path, pin, expected_directories=None):
+def decode_manifest_control(path, pin, expected_directories=None):
+    """Decode pinned manifest data without authorizing any operation."""
     valid_path(path)
     if not SHA_PATTERN.fullmatch(pin):
         fail("An independent lowercase SHA-256 pin is required")
@@ -766,6 +767,13 @@ def load_manifest(path, pin, expected_directories=None):
         directories_path = ntpath.join(ntpath.dirname(path), "approved-directories.csv")
         directories = read_control(directories_path, expected_directories)
         directories_sha = validate_directories(directories, parsed)
+    return parsed, directories_path, directories_sha
+
+
+def load_manifest(path, pin, expected_directories=None):
+    parsed, directories_path, directories_sha = decode_manifest_control(path, pin, expected_directories)
+    if any(row["rebuild_basis"].casefold().startswith("retirement:") for row in parsed["rows"]):
+        fail("Retirement selections require the separately controlled workflow")
     return parsed, directories_path, directories_sha
 
 
@@ -1276,7 +1284,13 @@ def confirm_execution(binding):
 
 
 def execute(binding_path, binding, parsed, guard, *, confirmed=False, before_disposition=None):
-    if not confirmed and not confirm_execution(binding):
+    retirement_path = str(PROJECT / ".local" / "preserved" / "manual-retirement" / "manual-v1.csv")
+    retirement = key(binding["manifest_path"]) == key(retirement_path)
+    if retirement:
+        from AI.tools.storage.legacy import manual_cleanup_retirement
+        retirement_core, _, _ = directory_services()
+        manual_cleanup_retirement._before_retirement_receipt(retirement_core, binding, parsed, guard)
+    elif not confirmed and not confirm_execution(binding):
         fail("Confirmation not supplied")
     if before_disposition is not None:
         before_disposition()
@@ -1299,7 +1313,9 @@ def execute(binding_path, binding, parsed, guard, *, confirmed=False, before_dis
                 streams.append(os.fdopen(fd, "wb"))
             fd = os.open(str(local), os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_BINARY, 0o600)
             streams.append(os.fdopen(fd, "wb"))
-            if read_pin(binding) != binding["binding_sha256"]:
+            if retirement:
+                manual_cleanup_retirement._recheck_retirement_pin_after_receipt(retirement_core, binding, guard)
+            elif read_pin(binding) != binding["binding_sha256"]:
                 fail("Independent file pin changed before disposition")
             run_deletion(binding, parsed, guard, streams)
         finally:
@@ -3163,6 +3179,19 @@ def main(argv=None):
         parser.add_argument("--session")
         args = parser.parse_args(argv[1:])
         mode = "register"
+    elif argv and argv[0] in ("retirement-preview", "retirement-register", "retirement-seal"):
+        mode = argv[0]
+        parser = argparse.ArgumentParser(description="Review or register the fixed retirement batch", allow_abbrev=False)
+        parser.add_argument("--session", required=True)
+        parser.add_argument("--batch", required=True)
+        if mode in ("retirement-register", "retirement-seal"):
+            parser.add_argument("--binding-sha256", required=True)
+        args = parser.parse_args(argv[1:])
+    elif argv and argv[0] == "retirement-signed-preview":
+        parser = argparse.ArgumentParser(description="Read-only signed retirement preflight", allow_abbrev=False)
+        parser.add_argument("--selection-id", required=True)
+        args = parser.parse_args(argv[1:])
+        mode = "retirement-signed-preview"
     elif argv and argv[0] == "seal":
         parser = argparse.ArgumentParser(description="Store an independently confirmed binding pin")
         parser.add_argument("--session", required=True)
@@ -3194,6 +3223,9 @@ def main(argv=None):
     elif argv == ["--list-batches-json"]:
         args = None
         mode = "list-batches-json"
+    elif argv == ["--retirement-status"]:
+        args = None
+        mode = "retirement-status"
     elif argv == ["--list-batches"]:
         args = None
         mode = "list-batches"
@@ -3273,10 +3305,42 @@ def main(argv=None):
         return flow.seal_directories(core, platform, args.session, args.batch, args.plan_sha256.lower())
     if mode == "register":
         return register(args)
+    if mode in ("retirement-preview", "retirement-register", "retirement-seal", "retirement-signed-preview"):
+        import importlib.util
+        storage_root = PROJECT.parent / "technology-blog"
+        if str(storage_root) not in sys.path:
+            sys.path.insert(0, str(storage_root))
+        from AI.tools.storage.legacy.manual_cleanup_retirement import (
+            preview_fixed_registration, preview_signed_selection, register_fixed, seal_fixed)
+        spec = importlib.util.spec_from_file_location("manual_retirement_disposition", PROJECT / "build" / "manual_disposition.py")
+        if spec is None or spec.loader is None:
+            fail("Retirement protection support is unavailable")
+        disposition = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(disposition)
+        disposition.core.K = disposition.core.init_api()
+        with contextlib.redirect_stdout(sys.stderr):
+            if mode == "retirement-preview":
+                result = preview_fixed_registration(disposition, args.session, args.batch)
+            elif mode == "retirement-register":
+                result = register_fixed(disposition, args.session, args.batch, args.binding_sha256)
+            elif mode == "retirement-seal":
+                result = seal_fixed(disposition, args.session, args.batch, args.binding_sha256)
+            else:
+                result = preview_signed_selection(disposition, args.selection_id)
+        print(json.dumps(result, ensure_ascii=True, sort_keys=True))
+        return 0
     if mode == "seal":
         return save_pin(args)
     if mode == "manual":
         return manual_mode(os.environ.get(SELECTION_ENV))
+    if mode == "retirement-status":
+        storage_root = PROJECT.parent / "technology-blog"
+        if str(storage_root) not in sys.path:
+            sys.path.insert(0, str(storage_root))
+        from AI.tools.storage.legacy.manual_cleanup_retirement import fixed_retirement_status
+        core, _, _ = directory_services()
+        print(json.dumps(fixed_retirement_status(core), ensure_ascii=True, sort_keys=True))
+        return 0
     if mode == "list-batches-json":
         try:
             summaries = selection_list()
@@ -3298,6 +3362,29 @@ def main(argv=None):
         for path, binding in list_bindings(args.session):
             print(binding["session"], binding["batch"], binding["binding_sha256"], str(path))
         return 0
+    if mode == "bound" and args.verify and args.session and args.batch:
+        fixed = str(PROJECT / ".local" / "preserved" / "manual-retirement" / "manual-v1.csv")
+        with operation_lock():
+            _, selected = resolve_binding(args.session, args.batch)
+            retirement = key(selected["manifest_path"]) == key(fixed)
+            if retirement and args.binding_sha256 and args.binding_sha256 != selected["binding_sha256"]:
+                fail("Independent retirement binding SHA-256 does not match")
+        if retirement:
+            import importlib.util
+            storage_root = PROJECT.parent / "technology-blog"
+            if str(storage_root) not in sys.path:
+                sys.path.insert(0, str(storage_root))
+            from AI.tools.storage.legacy.manual_cleanup_retirement_live_postverify import review_completed_fixed
+            spec = importlib.util.spec_from_file_location("manual_retirement_postverify", PROJECT / "build" / "manual_disposition.py")
+            if spec is None or spec.loader is None:
+                fail("Retirement verification support is unavailable")
+            disposition = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(disposition)
+            disposition.core.K = disposition.core.init_api()
+            with contextlib.redirect_stdout(sys.stderr):
+                result = review_completed_fixed(disposition, args.session, args.batch)
+            print(json.dumps(result, ensure_ascii=True, sort_keys=True))
+            return 0
     return run_bound(args)
 
 

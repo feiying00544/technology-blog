@@ -107,8 +107,32 @@ def _result(core, inventory, file_status, dir_status, status, receipt_state, *, 
 def _file_receipt(core, binding_path, binding, lease):
     if not _allowed(core, lease):
         raise PermissionError("Receipt lease required")
+    fixed_path = ntpath.normcase(ntpath.normpath(ntpath.join(
+        str(core.PROJECT), ".local", "preserved", "manual-retirement", "manual-v1.csv")))
+    manifest_path = ntpath.normcase(ntpath.normpath(binding["manifest_path"]))
+    if manifest_path == fixed_path:
+        storage_root = str(core.PROJECT.parent / "technology-blog")
+        if storage_root not in sys.path:
+            sys.path.insert(0, storage_root)
+        from AI.tools.storage.legacy import manual_cleanup_retirement as retirement
+        from AI.tools.storage.legacy.manual_cleanup_retirement_combined import _binding_matches
+        with retirement.hold_fixed_retirement_controls(core) as fixed:
+            decision = retirement.read_decision_bytes(fixed["decision_bytes"], fixed["decision_sha256"])
+            if (core.read_pin(binding) != binding["binding_sha256"] or
+                    not _binding_matches(core, binding, decision["targets"], fixed["manifest_bytes"],
+                                         fixed["manifest_path"]) or
+                    binding["directories_path"] is not None or binding["directories_sha256"] is not None):
+                raise ValueError("Retirement binding or pin differs")
+            parsed = core.parse_manifest(fixed["manifest_bytes"])
+            result = _file_receipt_parsed(core, binding_path, binding, lease, parsed, None, None)
+            fixed.recheck()
+            return result
     parsed, dirs, dirs_sha = core.load_manifest(binding["manifest_path"], binding["manifest_sha256"],
                                                 binding["directories_sha256"])
+    return _file_receipt_parsed(core, binding_path, binding, lease, parsed, dirs, dirs_sha)
+
+
+def _file_receipt_parsed(core, binding_path, binding, lease, parsed, dirs, dirs_sha):
     if (parsed["schema"] != binding["schema"] or len(parsed["rows"]) != binding["count"]
             or dirs != binding["directories_path"] or dirs_sha != binding["directories_sha256"]):
         raise ValueError("Original manifest differs from binding")
