@@ -475,6 +475,94 @@ def _group_confirmation(core, phrase, commitments, cross_digest, mixed_review, d
             del _GROUP_CONFIRMATION.commitments
 
 
+def _terminal_notice(*args, **kwargs):
+    try:
+        print(*args, **kwargs)
+    except Exception:
+        pass
+
+
+def _console_writer(core):
+    """Return a console-only writer that does not acquire Python stdout's lock."""
+    try:
+        if not core.sys.stdin.isatty() or not core.sys.stdout.isatty():
+            return None
+        import ctypes
+        from ctypes import wintypes
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.GetStdHandle.argtypes = [wintypes.DWORD]
+        kernel.GetStdHandle.restype = wintypes.HANDLE
+        kernel.GetConsoleMode.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+        kernel.GetConsoleMode.restype = wintypes.BOOL
+        kernel.WriteConsoleW.argtypes = [wintypes.HANDLE, wintypes.LPCWSTR, wintypes.DWORD,
+                                         ctypes.POINTER(wintypes.DWORD), ctypes.c_void_p]
+        kernel.WriteConsoleW.restype = wintypes.BOOL
+        handle = kernel.GetStdHandle(0xfffffff5)
+        mode = wintypes.DWORD()
+        if not handle or not kernel.GetConsoleMode(handle, ctypes.byref(mode)):
+            return None
+        def write(message):
+            count = wintypes.DWORD()
+            kernel.WriteConsoleW(handle, message, len(message), ctypes.byref(count), None)
+        return write
+    except Exception:
+        return None
+
+
+class _ProgressPulse:
+    """Best-effort terminal progress without touching normal output streams."""
+    def __init__(self, core, stage, interval=10, confirmed=False, _writer=None):
+        import time
+        self.stage = stage
+        self._stop = threading.Event()
+        self._worker = None
+        self._confirmed = confirmed
+        try:
+            writer = _console_writer(core) if _writer is None else _writer
+            if writer is None:
+                return
+            started = time.monotonic()
+            def report():
+                while not self._stop.wait(interval):
+                    try:
+                        elapsed = int(time.monotonic() - started)
+                        writer(self.stage + "：仍在处理（已等待 " + str(elapsed) + " 秒；" + time.strftime("%H:%M:%S") + " 采样）。\r\n")
+                    except Exception:
+                        return
+            self._worker = threading.Thread(target=report, daemon=True)
+            self._worker.start()
+        except Exception:
+            self._worker = None
+
+    def stop(self):
+        try:
+            self._stop.set()
+            if self._worker is not None:
+                self._worker.join(timeout=0.2 if self._confirmed else None)
+                self._worker = None
+        except Exception:
+            pass
+
+
+class _SilentPulse:
+    stage = ""
+
+    def stop(self):
+        pass
+
+
+@contextlib.contextmanager
+def _progress_heartbeat(core, stage, interval=10, confirmed=False, _writer=None):
+    try:
+        pulse = _ProgressPulse(core, stage, interval, confirmed, _writer)
+    except Exception:
+        pulse = _SilentPulse()
+    try:
+        yield pulse
+    finally:
+        pulse.stop()
+
+
 def orchestrate_group(core, engine, selection_ids, prepare_group, complete_original, *, protection_factory=None, _mixed=None, _cross=None):
     """Coordinate one confirmation around fully verified batch callbacks."""
     if not core.sys.stdin.isatty() or not core.sys.stdout.isatty():
@@ -501,24 +589,30 @@ def orchestrate_group(core, engine, selection_ids, prepare_group, complete_origi
             raise ValueError("Invalid cross protection")
     cross_digest = _cross[1] if _cross is not None else None
     prepare, commitment, guarded = _group_phase_functions(core, selection_ids, prepare_group)
-    with core.operation_lock():
-        reviewed = prepare()
-        guarded(reviewed)
-        if _cross is not None:
-            _cross[0].check_legacy_cross(reviewed, cross_digest)
-        mixed_review = None
-        if _mixed is not None:
-            disposition, mixed_ids, mixed_pin = _mixed
-            mixed_review = _mixed_disposition_selection(core, _mixed)
-            _, extra_groups, extra_snap, _, _, _ = mixed_review
-            print("正在检查新人工处置组的历史保护域与逐文件状态。", flush=True)
-            with disposition.protections_held(extra_groups, extra_snap):
-                disposition.check_items(extra_groups, extra_snap, progress=True)
+    with _progress_heartbeat(core, "正在等待保护锁并检查已登记批次") as pulse:
+        with core.operation_lock():
+            reviewed = prepare()
+            pulse.stage = "已登记批次逐项检查结束，正在核对跨批保护"
+            guarded(reviewed)
+            if _cross is not None:
+                _cross[0].check_legacy_cross(reviewed, cross_digest)
+            mixed_review = None
+            if _mixed is not None:
+                disposition, mixed_ids, mixed_pin = _mixed
+                mixed_review = _mixed_disposition_selection(core, _mixed)
+                _, extra_groups, extra_snap, _, _, _ = mixed_review
+                pulse.stage = "正在核对历史处置组与保护域"
+                print("正在检查历史处置组的保护域与逐文件状态。", flush=True)
+                with disposition.protections_held(extra_groups, extra_snap):
+                    disposition.check_items(extra_groups, extra_snap, progress=True)
     files = sum(entry["file_count"] for entry in reviewed)
     directories = sum(entry["directory_count"] for entry in reviewed)
     size = sum(entry["logical_bytes"] for entry in reviewed)
     if mixed_review is not None:
         _, extra_groups, _, _, extra_count, extra_size = mixed_review
+        _terminal_notice("确认前预检通过：已登记批次", len(reviewed), "/", len(selection_ids),
+              "；历史处置组", len(extra_groups), "/", len(mixed_ids),
+              "；合计", len(reviewed) + len(extra_groups), "组。尚未执行本次删除。", flush=True)
         files += extra_count
         size += extra_size
         print("新处置逐项清单:", disposition.MANIFEST, "摘要:", mixed_pin)
@@ -553,11 +647,12 @@ def orchestrate_group(core, engine, selection_ids, prepare_group, complete_origi
         if not approved:
             print("已取消，未删除任何文件。")
             return 0
-        return _execute_confirmed_group(core, engine, selection_ids, complete_original, protection_factory,
-                                        _mixed, mixed_review, _cross, prepare, commitment, guarded,
-                                        commitments, names, extra_groups if mixed_review is not None else None,
-                                        extra_count if mixed_review is not None else 0,
-                                        extra_size if mixed_review is not None else 0)
+        with _progress_heartbeat(core, "确认后正在处理及核验，部分项目可能已处理", confirmed=True):
+            return _execute_confirmed_group(core, engine, selection_ids, complete_original, protection_factory,
+                                            _mixed, mixed_review, _cross, prepare, commitment, guarded,
+                                            commitments, names, extra_groups if mixed_review is not None else None,
+                                            extra_count if mixed_review is not None else 0,
+                                            extra_size if mixed_review is not None else 0)
 
 
 def _execute_confirmed_group(core, engine, selection_ids, complete_original, protection_factory,
@@ -621,7 +716,7 @@ def _execute_confirmed_group(core, engine, selection_ids, complete_original, pro
                             entry["_group_protection"] = protection
                         attempted = False
                         original_verified = entry["mode"] == "residual"
-                        print(f"[{number}/{len(refreshed)}] 会话: {entry['binding']['session']} 批次: {entry['binding']['batch']}", flush=True)
+                        print(f"已登记批次执行 [{number}/{len(refreshed)}] 会话: {entry['binding']['session']} 批次: {entry['binding']['batch']}", flush=True)
                         guarded([entry], registry_index)
                         if entry["mode"] != "residual":
                             attempted = True
@@ -656,7 +751,7 @@ def _execute_confirmed_group(core, engine, selection_ids, complete_original, pro
                             protection.recheck()
                             entry.pop("_group_protection", None)
                         completed.append((entry["selection_id"], entry["binding"]["session"], entry["binding"]["batch"]))
-                        print(f"[{number}/{len(refreshed)}] 已核验: {entry['binding']['session']}/{entry['binding']['batch']}", flush=True)
+                        print(f"已登记批次执行 [{number}/{len(refreshed)}] 已核验: {entry['binding']['session']}/{entry['binding']['batch']}", flush=True)
                         refreshed[number - 1] = None
                 finally:
                     if protection is not None and protection.active:
@@ -686,4 +781,9 @@ def _execute_confirmed_group(core, engine, selection_ids, complete_original, pro
                      if selection_id not in completed_ids and selection_id != failed_id]
         print("未执行批次:", ", ".join(remaining) or "无")
         return 1
+    if mixed_review is not None:
+        _terminal_notice("本次执行阶段结束：已登记批次已核验", len(completed), "/", len(names),
+              "；历史处置回执已记录", len(extra_progress["completed"]), "/", len(extra_groups),
+              "；合计", len(completed) + len(extra_progress["completed"]),
+              "组。历史处置实物仍需只读核验。", flush=True)
     return 0

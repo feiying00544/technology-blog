@@ -2426,7 +2426,7 @@ def multi_preview(ids):
         pin_cache = {("supplement",): (supplement_adapter().index_control_names(names), unknown, state, {})}
         protection = multi_protected_index() if any(item["directory_count"] for item in items) else None
         for number, item in enumerate(items, 1):
-            print(f"[{number}/{len(items)}] 预演批次: {item['batch']}，会话: {item['session']}", flush=True)
+            print(f"已登记批次逐项检查 [{number}/{len(items)}] 批次: {item['batch']}，会话: {item['session']}", flush=True)
             binding, parsed = multi_check_state(item["id"], item["path"], item["digest"], receipts, plans, pin_cache)
             guard = Guard()
             try:
@@ -2441,7 +2441,7 @@ def multi_preview(ids):
                         directory_count=directory_count, directory_digest=directory_digest)
             manual_review_details(binding, parsed, combined=directory_count > 0)
             print("已签署空子目录:", directory_count)
-            print(f"[{number}/{len(items)}] 预演通过: {binding['batch']}", flush=True)
+            print(f"已登记批次逐项检查 [{number}/{len(items)}] 通过: {binding['batch']}", flush=True)
         multi_recheck_registry(items)
     return items
 
@@ -2510,13 +2510,14 @@ def multi_report(items, verified, failed=None, attempted=False):
     print("未执行批次:", ", ".join(item["batch"] for item in items[start:]) or "无")
 
 
-def manual_multi(ids):
+def manual_multi(ids, *, _progress=None):
     if not sys.stdin.isatty() or not sys.stdout.isatty():
         fail("手动模式必须使用交互式终端")
     require_direct_disposition_absent()
     preview_started = time.monotonic()
     try:
-        items = multi_preview(ids)
+        with (_progress("正在预检已登记批次") if _progress is not None else contextlib.nullcontext()):
+            items = multi_preview(ids)
     except (Exception, KeyboardInterrupt) as exc:
         print("预演失败:", type(exc).__name__, str(exc))
         print("已核验批次: 无；未执行批次:", len(ids), "批，未删除任何文件。")
@@ -2543,92 +2544,94 @@ def manual_multi(ids):
     attempted = False
     file_verified = False
     try:
-        with operation_lock():
-            require_direct_disposition_absent()
-            preflight_started = time.monotonic()
-            receipts, plans = multi_control_inventory()
-            names, unknown, state = supplement_control_names()
-            pin_cache = {("supplement",): (supplement_adapter().index_control_names(names), unknown, state, {})}
-            protection = multi_protected_index() if directory_count else None
-            for number, item in enumerate(items, 1):
-                active = number - 1
-                print(f"[{number}/{len(items)}] 确认后预检: {item['batch']}", flush=True)
-                binding, parsed = multi_check_state(item["id"], item["path"], item["digest"], receipts, plans, pin_cache)
-                guard = Guard()
-                try:
-                    observed, missing = snapshot(parsed, guard)
-                    compare_snapshot(binding["snapshot"], observed, missing)
-                finally:
-                    guard.close()
-                multi_preview_directory(binding, parsed, plans, pin_cache, protection, item)
-            active = None
-            multi_recheck_registry(items)
-            print("确认后全组预检耗时:", int(time.monotonic() - preflight_started), "秒", flush=True)
-            for number, item in enumerate(items, 1):
-                active = number - 1
-                batch_started = time.monotonic()
-                file_verified = False
-                print(f"[{number}/{len(items)}] 执行批次: {item['batch']}", flush=True)
-                binding, parsed = multi_check_state(item["id"], item["path"], item["digest"], receipts, plans, pin_cache)
-                if multi_directory_receipt_exists(binding):
-                    fail("Directory receipt appeared before disposition")
-                choice = multi_load_directory_plan(binding, plans, pin_cache)
-                actual_count = 0 if choice is None else len(choice[1]["platform_plan"]["items"])
-                actual_digest = None if choice is None else choice[0]
-                if (actual_count, actual_digest) != (item["directory_count"], item["directory_digest"]):
-                    fail("Directory plan changed; refresh the selection")
-                multi_refresh_plan_names(binding, actual_digest)
-                core, flow, platform = directory_services()
-                protected = multi_protected_paths(binding, protection) if choice is not None else None
-                if choice is not None:
-                    platform.verify_plan(choice[1]["platform_plan"], binding, parsed, protected, "preview_future")
-                held = (flow.hold_directory_controls(core, choice[2], choice[1], binding, choice[0])
-                        if choice is not None else contextlib.nullcontext())
-                try:
-                    with held:
-                        guard = Guard()
-                        try:
-                            observed, missing = snapshot(parsed, guard, for_delete=True)
-                            compare_snapshot(binding["snapshot"], observed, missing)
-                            attempted = True
-                            execute(item["path"], binding, parsed, guard, confirmed=True)
-                        finally:
-                            guard.close()
-                        guard = Guard()
-                        try:
-                            observed, missing = snapshot(parsed, guard, partial=True)
-                            compare_snapshot(binding["snapshot"], observed, missing)
-                            if not inspect_receipts(item["path"], binding, parsed, missing):
-                                fail("Post-execution file receipt verification failed")
-                            if multi_directory_receipt_exists(binding):
-                                fail("Directory receipt appeared during file disposition")
-                        finally:
-                            guard.close()
-                        file_verified = True
-                        print(f"[{number}/{len(items)}] 文件回执已核验: {item['batch']}", flush=True)
-                        if choice is not None:
-                            digest, plan, paths = choice
-                            if read_pin(binding) != item["digest"]:
-                                fail("File pin changed before directory disposition")
-                            multi_refresh_plan_names(binding, digest)
-                            directory_receipt_before = receipt_io_snapshot()
+        with (_progress("确认后正在处理及核验，部分项目可能已处理", confirmed=True)
+              if _progress is not None else contextlib.nullcontext()):
+            with operation_lock():
+                require_direct_disposition_absent()
+                preflight_started = time.monotonic()
+                receipts, plans = multi_control_inventory()
+                names, unknown, state = supplement_control_names()
+                pin_cache = {("supplement",): (supplement_adapter().index_control_names(names), unknown, state, {})}
+                protection = multi_protected_index() if directory_count else None
+                for number, item in enumerate(items, 1):
+                    active = number - 1
+                    print(f"已登记批次 [{number}/{len(items)}] 确认后预检: {item['batch']}", flush=True)
+                    binding, parsed = multi_check_state(item["id"], item["path"], item["digest"], receipts, plans, pin_cache)
+                    guard = Guard()
+                    try:
+                        observed, missing = snapshot(parsed, guard)
+                        compare_snapshot(binding["snapshot"], observed, missing)
+                    finally:
+                        guard.close()
+                    multi_preview_directory(binding, parsed, plans, pin_cache, protection, item)
+                active = None
+                multi_recheck_registry(items)
+                print("确认后全组预检耗时:", int(time.monotonic() - preflight_started), "秒", flush=True)
+                for number, item in enumerate(items, 1):
+                    active = number - 1
+                    batch_started = time.monotonic()
+                    file_verified = False
+                    print(f"已登记批次 [{number}/{len(items)}] 执行批次: {item['batch']}", flush=True)
+                    binding, parsed = multi_check_state(item["id"], item["path"], item["digest"], receipts, plans, pin_cache)
+                    if multi_directory_receipt_exists(binding):
+                        fail("Directory receipt appeared before disposition")
+                    choice = multi_load_directory_plan(binding, plans, pin_cache)
+                    actual_count = 0 if choice is None else len(choice[1]["platform_plan"]["items"])
+                    actual_digest = None if choice is None else choice[0]
+                    if (actual_count, actual_digest) != (item["directory_count"], item["directory_digest"]):
+                        fail("Directory plan changed; refresh the selection")
+                    multi_refresh_plan_names(binding, actual_digest)
+                    core, flow, platform = directory_services()
+                    protected = multi_protected_paths(binding, protection) if choice is not None else None
+                    if choice is not None:
+                        platform.verify_plan(choice[1]["platform_plan"], binding, parsed, protected, "preview_future")
+                    held = (flow.hold_directory_controls(core, choice[2], choice[1], binding, choice[0])
+                            if choice is not None else contextlib.nullcontext())
+                    try:
+                        with held:
+                            guard = Guard()
                             try:
-                                flow.execute_directory_items(core, platform, item["path"], binding, parsed,
-                                                             digest, plan, paths, protected)
+                                observed, missing = snapshot(parsed, guard, for_delete=True)
+                                compare_snapshot(binding["snapshot"], observed, missing)
+                                attempted = True
+                                execute(item["path"], binding, parsed, guard, confirmed=True)
                             finally:
-                                report_receipt_io("目录阶段", directory_receipt_before)
-                    if choice is not None:
-                        if flow.verify_directory_result(core, platform, item["path"], binding, parsed,
-                                                        protected=protected) != 0:
-                            fail("Post-execution directory receipt verification failed")
-                        print(f"[{number}/{len(items)}] 目录回执已核验: {item['batch']}", flush=True)
-                finally:
-                    if choice is not None:
-                        platform._protected_index_cached.cache_clear()
-                verified += 1
-                attempted = False
-                print(f"[{number}/{len(items)}] 已核验: {item['batch']}；耗时 {int(time.monotonic() - batch_started)} 秒", flush=True)
-            active = None
+                                guard.close()
+                            guard = Guard()
+                            try:
+                                observed, missing = snapshot(parsed, guard, partial=True)
+                                compare_snapshot(binding["snapshot"], observed, missing)
+                                if not inspect_receipts(item["path"], binding, parsed, missing):
+                                    fail("Post-execution file receipt verification failed")
+                                if multi_directory_receipt_exists(binding):
+                                    fail("Directory receipt appeared during file disposition")
+                            finally:
+                                guard.close()
+                            file_verified = True
+                            print(f"已登记批次 [{number}/{len(items)}] 文件回执已核验: {item['batch']}", flush=True)
+                            if choice is not None:
+                                digest, plan, paths = choice
+                                if read_pin(binding) != item["digest"]:
+                                    fail("File pin changed before directory disposition")
+                                multi_refresh_plan_names(binding, digest)
+                                directory_receipt_before = receipt_io_snapshot()
+                                try:
+                                    flow.execute_directory_items(core, platform, item["path"], binding, parsed,
+                                                                 digest, plan, paths, protected)
+                                finally:
+                                    report_receipt_io("目录阶段", directory_receipt_before)
+                        if choice is not None:
+                            if flow.verify_directory_result(core, platform, item["path"], binding, parsed,
+                                                            protected=protected) != 0:
+                                fail("Post-execution directory receipt verification failed")
+                            print(f"已登记批次 [{number}/{len(items)}] 目录回执已核验: {item['batch']}", flush=True)
+                    finally:
+                        if choice is not None:
+                            platform._protected_index_cached.cache_clear()
+                    verified += 1
+                    attempted = False
+                    print(f"已登记批次 [{number}/{len(items)}] 已核验: {item['batch']}；耗时 {int(time.monotonic() - batch_started)} 秒", flush=True)
+                active = None
     except (Exception, KeyboardInterrupt) as exc:
         print("已停止:", type(exc).__name__, str(exc))
         if active is not None and file_verified and items[active]["directory_count"]:
@@ -2642,6 +2645,12 @@ def manual_multi(ids):
             multi_report(items, verified, active, attempted)
         return 1
     multi_report(items, verified)
+    if _progress is not None:
+        try:
+            print("本次执行阶段结束：已登记批次已核验", verified, "/", len(items),
+                  "；历史处置组 0 / 0；合计", verified, "组。", flush=True)
+        except Exception:
+            pass
     return 0
 
 
@@ -2788,7 +2797,7 @@ def _prepare_supplement_group(selection_ids, engine, protection_index):
         if kind in ("blocked", "receipted") or summary["pin_status"] != "valid":
             fail("Batch is not eligible for disposition")
         protected = multi_protected_paths(binding, protection)
-        print(f"[{number}/{len(selection_ids)}] 预演会话: {binding['session']} 批次: {binding['batch']}", flush=True)
+        print(f"已登记批次逐项检查 [{number}/{len(selection_ids)}] 会话: {binding['session']} 批次: {binding['batch']}", flush=True)
         if kind in ("future", "residual"):
             batch_id = flow.batch_identity(binding).casefold()
             digests = indexed.get(batch_id, {}).get("plan", [])

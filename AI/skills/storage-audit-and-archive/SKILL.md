@@ -5,6 +5,19 @@ description: Audit storage, trace keepers and recovery paths, and review an expl
 
 # Storage Audit and Archive
 
+## Codex storage cleanup routing
+
+### Workbench pages
+
+1 范围与扫描 provides project and scan clues only. It grants no deletion authority.
+2 审阅批次与终端 → 已签批次统一选择 handles exact approved manual lists and independently signed disposition groups. 历史归档待审 is read-only.
+3 普通归档来源 → 普通归档批次 lists ordinary archive batches only after handoff completes. Filter by project and batch. Without handoff there is no cleanup entry. Never infer readiness from a scan or ordinary task alone.
+
+Use the go-tool desktop workbench Codex 存储清理 → 2 审阅批次与终端. Ordinary new rebuildable tasks use shared Python cli.py capabilities and its separately authorized run/list/manual workflow. They do not automatically enter the unified queue. A single disposable directory can use archive_task.py only with separate authorization. Registered compatible batches and separately signed manual-disposition groups appear under 已签批次统一选择. Select only explicitly authorized ready items. The user opens the unified preview terminal and confirms once after its recheck. Single-category entries remain collapsed for compatibility. Historical review is read-only. Unapproved, blocked, retained or unknown items stay untouched. The summary counts selected batches, files and directories separately. Do not add historical snapshot totals to the new queue or assume ordinary tasks are selected automatically.
+
+For a new exact ordinary file list, the existing manual-v1 register → independent binding review and seal → read-only preview route remains available with explicit authorization. Follow [session binding](references/manual-cleanup.md) for parameters and protections. Keep original approved lists and independent pins bound to their exact scope. Fixed disposition groups support one round only. Never append items or replay consumed approvals. A read-only audit creates no authorization. Cancel before confirmation; after interruption preserve receipts and controls and verify endpoints before further decisions.
+
+
 The canonical source for this Skill is maintained in the technology-blog AI/skills tree; client discovery entries must reference that source rather than maintain separate copies. Keep project-specific runtime notes in the applicable project reference.
 
 Help the user reach the stated storage or recovery goal. First establish whether they want an audit, capacity estimate, relocation, archive review, replay, or restore. Do not turn an investigation into cleanup, or treat an archive request as permission to delete.
@@ -18,6 +31,9 @@ Help the user reach the stated storage or recovery goal. First establish whether
 - Preserve source files and accepted evidence. No scan, estimate, review report, import, reconciliation, or dry-run authorizes a move. Never delete, overwrite, or use a copy-delete fallback.
 
 ## Closing a session
+
+At closeout report the exact page and category, project and batch names, filter terms, relevant paths, counts, logical space and status for ready, retained, blocked and review-only items, and the user action required. State explicitly when nothing is registered, authorized or ready. Distinguish keeper retention from verified restoration and historical manifest relocation. Report logical bytes separately from measured volume free-space change. Do not register or execute merely to produce a report.
+
 
 Reuse matching evidence and task selections. Keep diagnostics in memory. Do not start another build, checkout, registration or inventory to close a session. Preserve maintained tests, unique evidence, reusable tools, recovery records and unknowns. Busy resources block only their own operation.
 
@@ -113,7 +129,7 @@ For revision 2 only, call ordinary-status after execution, especially for partia
 Keep client discovery as a reference to the canonical Skill source; do not maintain a second Skill body in a client cache.
 
 
-For manual cleanup after an audit, follow [session binding](references/manual-cleanup.md) when the local helper and applicable project rules permit it. The session registers and previews the exact reviewed list and saves a pin only after independent review and authorization. Return the single manual command to the user. Never run the interactive menu or confirm deletion for the user. For directory cleanup, follow the separate preview and independently reviewed seal workflow in the same reference. Preserve roots and non-candidates.
+For manual cleanup after an audit, follow [session binding](references/manual-cleanup.md). Register and seal only the exact authorized scope after independent review. Direct the user to the unified workbench selection and preview terminal. Never launch the terminal or confirm deletion for the user. Directory cleanup requires its own reviewed and signed plan. Preserve roots and non-candidates.
 
 ## Historical receipt review
 

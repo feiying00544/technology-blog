@@ -2,20 +2,27 @@
 
 Use this optional workflow after a storage audit produces an exact per-file manual cleanup list. Preserve the active project's rules and workspace boundaries. The go-tool helper is a local Windows workflow when its reviewed script and supported fixed NTFS volumes are available and the project permits its state writes. Other environments may remain read-only.
 
+## Workbench pages
+
+1 范围与扫描 provides clues only.
+2 审阅批次与终端 → 已签批次统一选择 handles exact approved manual lists and independently signed disposition groups. 历史归档待审 is read-only.
+3 普通归档来源 → 普通归档批次 lists ordinary archive batches only after completed handoff. Filter by project and batch. Without handoff there is no cleanup entry.
+
+At closeout give the exact page, category, project, batch name and filter terms, relevant paths, counts, logical space and status, and the user action. State when there is no registration, authorization or ready item. Never register or execute merely to produce this report.
+
+## Current workbench route
+
+Open Codex 存储清理 → 2 审阅批次与终端 → 已签批次统一选择 and refresh both lists. Ordinary new tasks use the shared Python CLI under their own authorization. Select registered compatible batches or independently signed manual-disposition groups only when explicitly authorized. The unified preview terminal rechecks scope and protection before one user confirmation. Single-category entries are collapsed compatibility views. 历史归档待审 is read-only. Unknown, blocked, unsigned and retained items stay untouched. Selected batch, file and directory counts are separate; disposition groups contain files only. Do not sum the historical snapshot and the new queue. Cancellation is available before confirmation. After interruption preserve controls and receipts and review endpoints before any further action.
+
+For a new exact ordinary file list requiring manual-v1, establish each file's keeper, rebuild basis and loss, and independently retain the manifest SHA-256. With explicit authorization for registration, use the verified go-tool build/manual_cleanup.py register --manifest <absolute-manifest> --sha256 <independent-digest> --batch <batch-id> --session <main-session>. Independently review the resulting binding before seal --session <main-session> --batch <batch-id> --binding-sha256 <reviewed-binding-digest>. Then use read-only preview and unified selection. Registration and sealing do not authorize deletion. Never append to a signed or consumed list or infer approval from a mutable binding.
+
+The unified terminal shows periodic waiting notices during interactive preflight and separate totals and stage progress for registered batches and historical disposition. Notices stop at the confirmation prompt. Best-effort heartbeats may resume during confirmed processing and verification in an interactive terminal. After interruption preserve receipts and verify actual endpoints before any further action.
+
 ## Session handling
 
-The go-tool desktop workbench's **Codex 存储清理** view lists registered batches through `build/manual_cleanup.py --list-batches-json`. The user selects the exact reviewed batch and launches the original terminal through `workbench/desktop/LaunchCleanup.ps1`. Only the user may give the interactive confirmation. Do not launch the terminal on the user's behalf.
+The go-tool workbench lists registered compatible batches and independently signed disposition groups. Only the user confirms in the unified terminal. Do not launch it on the user's behalf. Never select a list by global recency or derive approval from a mutable binding.
 
-The file helper restricts eligible roots and protects repository paths. A date-suffixed folder, an in-project `archived` task, a size estimate or a successful directory rename does not imply eligibility. Check the selected helper's current contract. Leave unsupported and mixed roots out of the manual queue. Do not rename a folder to evade an eligibility check, authorize a drive-wide temp root or re-register completed batches.
-
-- Review each file's purpose, keeper, rebuild basis and recovery loss. Protect credentials, active data, receipts, evidence and unverified files.
-- Select the exact list produced or explicitly selected in the current main session. Never choose a list by global recency. A sub-agent must receive the main session identity explicitly.
-- When the user authorizes automatic association and the project permits it, the session runs register for that list and its independently retained digest. The supervisor independently reviews the binding, then the authorized session runs seal and the read-only preview. The user need not enter these commands. Registration and sealing do not authorize deletion.
-- Never derive approval by reading a mutable binding alone.
-- Return the single manual command to the user. Do not run the manual menu, execution branch or confirmation on the user's behalf. The user selects a batch, reviews the preview and confirms permanent deletion in their terminal. The helper then verifies the result. After verification, Y returns to the list and Enter exits.
-- If there are no candidates, the task is read-only, the environment is unsupported, or registration would cross an unauthorized workspace boundary, report the findings without creating state. Preserve separate batches, receipts and recovery evidence.
-
-The legacy file `--execute` entry requires a separately saved file pin, an externally reviewed binding digest and interactive terminal confirmation. Provide the single manual command to the user. Old records without a pin remain eligible for applicable read-only verification, which grants no execution permission.
+Review purpose, keepers, rebuild evidence and recovery loss for each file. Preserve credentials, active data, controls and unknown items. Bind only the exact current session list when independently authorized. Registration and sealing do not authorize deletion. If unsupported or read-only, report findings without creating state.
 
 ## Retiring historical archive payloads
 
@@ -26,27 +33,9 @@ Classify an existing batch once, using the current inventory and its original co
 3. For approved disposable subsets, use only the helper's supported project and archive paths. A cache additionally needs a known producer, an inactive owner and a matching file layout. Exclude browser profile parents, storage databases and persistent caches. Do not use a date pattern or a project-wide exception. Split only at disjoint roots, within the manifest, binding and future receipt limits. Count each file identity once and report logical size and estimated allocation separately.
 4. Bind only new eligible files. Reuse unchanged bindings and pins, leaving changed or interrupted selections out of the ready list. The user selects and confirms each batch. Reconcile the manual receipts before classifying payloads as retired. A later run must preserve verified outcomes and skip completed items.
 
-## Local helper
+## Compatibility and directory review
 
-Prefer the configured go-tool workspace. In the local sibling-worktree layout, resolve the canonical technology-blog SKILL.md source first. Use Git to establish the containing technology-blog worktree root, then examine its sibling go-tool worktree. Verify that Git reports the expected root, read its AGENTS.md and docs/guides/manual-storage-cleanup.md, and inspect build/manual_cleanup.py for the supported interface. A directory name alone does not establish identity.
-
-For an authorized inventory session with reviewed candidates, the local commands have the following form. Substitute the verified helper path and values from the current session.
-
-~~~text
-python -I -B <verified-helper> register --session <main-session> --manifest <absolute-manifest> --sha256 <independent-digest> --batch <batch-id>
-python -I -B <verified-helper> seal --session <main-session> --batch <batch-id> --binding-sha256 <independently-approved-binding-digest>
-python -I -B <verified-helper> --session <main-session> --batch <batch-id>
-~~~
-
-The user runs build/manual_cleanup.cmd from the verified go-tool workspace, or python -I -B build/manual_cleanup.py --manual. The noninteractive --list-batches mode lists bindings without deletion. Missing seals allow preview only. Existing receipts permit verification only. For another project, use the helper only when its instructions and the user's scope explicitly permit the integration and control records. Do not copy the script or state into another project.
-
-## Directory cleanup
-
-The optional directory workflow predicts only empty subdirectories made eligible by the selected files. A completed historical file batch can be reviewed for directory-only cleanup after its file receipt verifies. Roots, keepers, controls, other batches and non-candidate contents remain protected. An empty result creates no plan or pin.
-
-For an explicitly authorized session and batch, the session maintainer runs `directory-preview` with `--session` and `--batch`. Review the exact plan, recovery map and digest independently. Only then may the authorized session run `directory-seal` with the same scope and `--plan-sha256` set to that reviewed digest. Never seal the latest plan automatically. Preview and sealing do not authorize deletion.
-
-Return only the single manual command from the verified go-tool workspace to the user. The user selects the batch and mode and confirms in an interactive terminal. Future mode can combine files and signed empty subdirectories. Completed mode removes no files. Directory receipts record ordered intent, success and completion; reconcile them with the file receipt and exact directory difference. Preserve interrupted or conflicting records and do not resume automatically. Legacy file receipts retain their existing verification rules.
+Verify the project root and its AGENTS.md and manual-storage-cleanup.md before using any helper. The unified selection is the recommended user entry. Single-category menus remain collapsed for compatibility. Do not replay old execution commands. Directory plans require independent review and signing of exact scopes. Preserve roots, keepers, controls and non-candidates. Future plans can include signed empty directories; completed file batches only allow separately signed residual directory work. Never automatically resume an interrupted batch.
 
 Recovery metadata includes directory times, attributes, owner, group and DACL. It excludes SACL and cannot guarantee original identity or exact time restoration. Use only trusted local fixed NTFS archives with writers stopped. Directory checks require readable owner, group and DACL, and reject protected DACLs and explicit ACEs. Access time is recorded, while expected child removal can change write time. The cooperative mutex cannot prevent unrelated processes from changing the tree.
 
